@@ -94,6 +94,7 @@ html,body{margin:0;height:100%;background:#0c0a07;color:#f1e4c6;font-family:syst
   <span title="Pietra">🪨 <b id="r-pietra">0</b></span>
   <span title="Oro">🪙 <b id="r-oro">0</b></span>
   <span title="Popolazione">👥 <b id="r-pop">0/0</b></span>
+  <span id="r-era" title="Età attuale" style="color:#e8c97a"></span>
   <span class="sp"></span>
   <button id="b-idle" title="Popolano inattivo (tasto .)">💤<small id="n-idle">0</small></button>
   <button id="b-army" title="Seleziona l'esercito (tasto E)">⚔️</button>
@@ -130,7 +131,8 @@ const NODI={
  cespuglio:{nome:'Cespuglio di bacche',ris:'cibo',qta:150,tasso:0.85},
  cava:{nome:'Cava di pietra',ris:'pietra',qta:350,tasso:0.55},
  miniera:{nome:"Giacimento d'oro",ris:'oro',qta:400,tasso:0.55},
- pesce:{nome:'Banco di pesci',ris:'cibo',qta:200,tasso:0.7,acqua:true}
+ pesce:{nome:'Banco di pesci',ris:'cibo',qta:200,tasso:0.7,acqua:true},
+ cervo:{nome:'Cervo',ris:'cibo',qta:150,tasso:1.0,mobile:true}
 };
 const UNITA={
  popolano:{nome:'Popolano',breve:'Popolano',ic:'🧑',hp:25,atk:3,range:0.75,cd:1.5,vel:1.7,vista:4,costo:{cibo:50},tempo:12,desc:'Raccoglie risorse e costruisce.'},
@@ -138,18 +140,40 @@ const UNITA={
  cacciatore:{nome:'Lanciatore di giavellotti',breve:'Lanciatore',ic:'🎯',hp:30,atk:5,range:4,cd:1.8,vel:1.6,vista:6,costo:{cibo:35,legno:45},tempo:16,desc:'Colpisce a distanza, debole contro gli edifici.'},
  sciamano:{nome:'Sciamano',breve:'Sciamano',ic:'🔮',hp:25,atk:0,range:3.5,cd:1.6,cura:5,vel:1.3,vista:6,costo:{cibo:40,oro:60},tempo:20,desc:'Cura da solo le unità ferite vicine.'},
  zattera:{nome:'Zattera',breve:'Zattera',ic:'🛶',hp:80,atk:0,range:0,cd:1,vel:2.2,vista:5,costo:{legno:80},tempo:20,naval:true,trasporto:5,desc:'Trasporta fino a 5 unità oltre il mare e i fiumi.'},
+ spadaccino:{nome:'Guerriero di bronzo',breve:'Spadaccino',ic:'🛡️',hp:70,atk:10,range:0.75,cd:1.4,vel:1.5,vista:5,costo:{cibo:60,oro:30},tempo:18,era:1,desc:'Spada e scudo di bronzo: fanteria pesante.'},
+ arciere:{nome:'Arciere',breve:'Arciere',ic:'🏹',hp:35,atk:5,range:5,cd:1.8,vel:1.6,vista:7,costo:{legno:30,oro:30},tempo:18,era:1,desc:'Colpisce da lontano con l\'arco.'},
+ carro:{nome:'Carro da guerra',breve:'Carro',ic:'🐎',hp:110,atk:8,range:0.8,cd:1.3,vel:2.6,vista:6,costo:{cibo:80,legno:60,oro:40},tempo:25,era:1,desc:'Veloce e potente: travolge arcieri e lanciatori.'},
  canoa:{nome:'Canoa da guerra',breve:'Canoa',ic:'🚣',hp:60,atk:5,range:4.5,cd:2,vel:2.4,vista:7,costo:{legno:70,oro:15},tempo:20,naval:true,desc:'Colpisce a distanza navi, unità ed edifici sulla riva.'}
 };
 const EDIFICI={
  centro:{nome:'Centro città',breve:'Centro',ic:'🏕️',size:3,hp:700,costo:{legno:275,pietra:100},tempo:90,pop:5,vista:8,produce:['popolano'],deposito:true,atk:4,range:5.5,cd:2,desc:'Addestra popolani, riceve le risorse e scaglia pietre.'},
  capanna:{nome:'Capanna',breve:'Capanna',ic:'🛖',size:2,hp:150,costo:{legno:30},tempo:15,pop:5,vista:3,desc:'+5 popolazione.'},
- campo:{nome:'Campo coltivato',breve:'Campo',ic:'🌾',size:2,hp:100,costo:{legno:60},tempo:15,vista:2,campo:300,desc:'Cibo rinnovabile: un popolano lo coltiva (300 cibo).'},
+ campo:{nome:'Campo coltivato',breve:'Campo',ic:'🌾',size:2,hp:100,costo:{legno:60},tempo:15,vista:2,campo:300,era:1,desc:'Cibo rinnovabile: un popolano lo coltiva (300 cibo).'},
  deposito:{nome:'Deposito',breve:'Deposito',ic:'📦',size:2,hp:200,costo:{legno:75},tempo:20,vista:4,deposito:true,desc:'Punto di raccolta vicino a boschi e cave.'},
  approdo:{nome:'Approdo',breve:'Approdo',ic:'⚓',size:2,hp:300,costo:{legno:100},tempo:30,vista:5,produce:['zattera','canoa'],deposito:true,costa:true,desc:'Va costruito sulla riva: zattere, canoe e raccolta del pesce.'},
- caserma:{nome:'Accampamento',breve:'Accamp.',ic:'⚔️',size:3,hp:400,costo:{legno:150},tempo:35,vista:4,produce:['guerriero','cacciatore'],desc:'Addestra guerrieri e lanciatori.'},
+ caserma:{nome:'Accampamento',breve:'Accamp.',ic:'⚔️',size:3,hp:400,costo:{legno:150},tempo:35,vista:4,produce:['guerriero','cacciatore','spadaccino','arciere'],desc:'Addestra la fanteria.'},
+ fonderia:{nome:'Fonderia del bronzo',breve:'Fonderia',ic:'🔥',size:2,hp:350,costo:{legno:120,pietra:50},tempo:40,vista:4,era:1,desc:'Ricerca armi e punte di bronzo.'},
+ scuderia:{nome:'Scuderia',breve:'Scuderia',ic:'🐎',size:3,hp:400,costo:{legno:175},tempo:45,vista:4,era:1,produce:['carro'],desc:'Addestra i carri da guerra.'},
+ torre:{nome:'Torre di guardia',breve:'Torre',ic:'🗼',size:1,hp:500,costo:{pietra:125,legno:25},tempo:45,vista:8,era:1,atk:5,range:6,cd:2,desc:'Difende la zona scagliando frecce.'},
  santuario:{nome:'Santuario',breve:'Santuario',ic:'🗿',size:2,hp:300,costo:{legno:50,pietra:80},tempo:35,vista:4,produce:['sciamano'],desc:'Luogo sacro: qui nascono gli sciamani.'}
 };
-const ORDINE_COSTRUZIONI=['capanna','campo','deposito','approdo','caserma','santuario','centro'];
+const ORDINE_COSTRUZIONI=['capanna','campo','deposito','approdo','caserma','santuario','fonderia','scuderia','torre','centro'];
+const ERE=[
+ {nome:'Età della Pietra',breve:'Pietra',ic:'🪨'},
+ {nome:'Età del Bronzo',breve:'Bronzo',ic:'🔶',costo:{cibo:500},tempo:60,desc:'Sblocca campi, fonderia, scuderia, torri, spadaccini, arcieri e carri.'},
+ {nome:'Età del Ferro',breve:'Ferro',ic:'⚙️',costo:{cibo:800,oro:300},tempo:90,inArrivo:true}
+];
+const TECNO={
+ asciaBronzo:{nome:'Asce di bronzo',ic:'🪓',edificio:'centro',era:1,costo:{legno:100,oro:50},tempo:30,desc:'I popolani tagliano la legna il 20% più in fretta.'},
+ aratro:{nome:'Aratro',ic:'🌾',edificio:'centro',era:1,costo:{legno:150,oro:50},tempo:35,desc:'I campi producono il 25% più in fretta.'},
+ armiBronzo:{nome:'Armi di bronzo',ic:'🗡️',edificio:'fonderia',era:1,costo:{cibo:150,oro:100},tempo:40,desc:'+2 attacco a guerrieri, spadaccini e carri.'},
+ punteBronzo:{nome:'Punte di bronzo',ic:'🏹',edificio:'fonderia',era:1,costo:{legno:100,oro:100},tempo:40,desc:'+1 attacco e +1 gittata a lanciatori e arcieri.'}
+};
+const MISCHIA_B=['guerriero','spadaccino','carro'],TIRO_B=['cacciatore','arciere'];
+function eraDi(o){return G.players[o].era||0;}
+function disponibile(o,def){return(def.era||0)<=eraDi(o);}
+function atkU(u){let a=UNITA[u.tipo].atk;const T=G.players[u.owner].tech;if(T.armiBronzo&&MISCHIA_B.includes(u.tipo))a+=2;if(T.punteBronzo&&TIRO_B.includes(u.tipo))a+=1;return a;}
+function rangeU(u){let r=UNITA[u.tipo].range;if(G.players[u.owner].tech.punteBronzo&&TIRO_B.includes(u.tipo))r+=1;return r;}
 const T={ERBA:0,ACQUA:1,MONTE:2,GUADO:3,SABBIA:4,COLLINA:5};
 const PASSA_TERRA=[1,0,0,1,1,1],PASSA_ACQUA=[0,1,0,1,0,0],EDIFICABILE=[1,0,0,0,1,1];
 const MAPPE={
@@ -159,7 +183,6 @@ const MAPPE={
  fiumi:{nome:'Fiumi',desc:'Pianura attraversata da tanti fiumi tortuosi, superabili ai guadi.'},
  prateria:{nome:'Prateria',desc:'Pianura aperta senza ostacoli.'}
 };
-const PROSSIMA_ERA={nome:'Età del Bronzo',costo:{cibo:500,oro:200}};
 const POPOLI={
  steppe:{nome:'Cacciatori delle Steppe',bonus:'raccolgono il cibo il 20% più in fretta',racc:{cibo:1.2}},
  foreste:{nome:'Popolo delle Foreste',bonus:'tagliano la legna il 20% più in fretta',racc:{legno:1.2}},
@@ -190,14 +213,14 @@ function ell(c,x,y,rx,ry){c.beginPath();c.ellipse(x,y,Math.max(.1,rx),Math.max(.
 function circ(c,x,y,r){c.beginPath();c.arc(x,y,Math.max(.1,r),0,TAU);c.fill();}
 function hexRgb(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
 function fmtCosto(c){return Object.entries(c).map(([k,v])=>RIS[k].ic+v).join(' ');}
-function rettangolo(e){return e.k==='unit'?{x0:e.x,y0:e.y,x1:e.x,y1:e.y}:{x0:e.tx,y0:e.ty,x1:e.tx+e.size,y1:e.ty+e.size};}
+function rettangolo(e){return e.k==='unit'||e.mobile?{x0:e.x,y0:e.y,x1:e.x,y1:e.y}:{x0:e.tx,y0:e.ty,x1:e.tx+e.size,y1:e.ty+e.size};}
 function distRect(px,py,r){const dx=Math.max(r.x0-px,0,px-r.x1),dy=Math.max(r.y0-py,0,py-r.y1);return Math.hypot(dx,dy);}
-function centroDi(e){return e.k==='unit'?[e.x,e.y]:[e.tx+e.size/2,e.ty+e.size/2];}
+function centroDi(e){return e.k==='unit'||e.mobile?[e.x,e.y]:[e.tx+e.size/2,e.ty+e.size/2];}
 function nemici(a,b){if(a===b||a<0||b<0)return false;const ta=G.players[a].squadra,tb=G.players[b].squadra;return !(ta&&ta===tb);}
 function alleato(a,b){return a>=0&&b>=0&&!nemici(a,b);}
 function popolo(o){return POPOLI[G.players[o].popolo];}
 function costoU(o,t){const m=(popolo(o).costo||{})[t]||1,c=UNITA[t].costo;if(m===1)return c;const r={};for(const k in c)r[k]=Math.round(c[k]*m);return r;}
-function tassoR(o,ris){return(popolo(o).racc||{})[ris]||1;}
+function tassoR(o,ris){return((popolo(o).racc||{})[ris]||1)*(ris==='legno'&&G.players[o].tech.asciaBronzo?1.2:1);}
 
 /* ---------------- stato ---------------- */
 let G=null,ULTIMA_CFG=null;const MSG=[];let chiaveAtt='',uiT=0,ultimoMsg='';
@@ -215,7 +238,7 @@ function nuovaPartita(cfg){
  const rng=mulberry32((Math.random()*1e9)|0),chiavi=Object.keys(POPOLI),start=RISORSE_INIZIO[cfg.impost.risorse].r;
  G={t:0,seme:rng()*1000,tipoMappa:tipoM,terra:new Uint8Array(MW*MH),comp:null,ents:[],nextId:1,blocked:new Array(MW*MH).fill(null),rng,limitePop:+cfg.impost.pop,visib:cfg.impost.visib,
   players:att.map(s=>{const col=COLORI[s.colore],ia=s.tipo==='ia',pop=s.popolo==='casuale'?chiavi[rng()*chiavi.length|0]:s.popolo;
-   return{nome:ia?'Tribù '+col.f:'Tu',colore:col.c,rgb:hexRgb(col.c),tipo:ia?'ia':'umano',diff:s.diff,squadra:+s.squadra,popolo:pop,ris:{...start},vivo:true,
+   return{era:0,tech:{},nome:ia?'Tribù '+col.f:'Tu',colore:col.c,rgb:hexRgb(col.c),tipo:ia?'ia':'umano',diff:s.diff,squadra:+s.squadra,popolo:pop,ris:{...start},vivo:true,
     ai:{timer:1+rng(),tOndata:DIFF[s.diff].primaOndata*(0.9+rng()*0.2),ondata:0,allarme:null}};}),
   sel:[],placing:null,explored:new Uint8Array(MW*MH),visible:new Uint8Array(MW*MH),proj:[],fx:[],pop:[],popMax:[],
   visT:0,fineT:1,ultimoAllarme:-99,ping:null,pausa:false,over:false,idleIdx:0};
@@ -235,6 +258,17 @@ function nuovaPartita(cfg){
 function occupa(e,v){for(let y=e.ty;y<e.ty+e.size;y++)for(let x=e.tx;x<e.tx+e.size;x++)G.blocked[y*MW+x]=v;}
 function libero(tx,ty,s,acqua){for(let y=ty;y<ty+s;y++)for(let x=tx;x<tx+s;x++){if(x<0||y<0||x>=MW||y>=MH)return false;const i=y*MW+x;if(G.blocked[i]||!(acqua?G.terra[i]===T.ACQUA:EDIFICABILE[G.terra[i]]))return false;}return true;}
 function creaNodo(tipo,tx,ty){const d=NODI[tipo];if(!libero(tx,ty,1,d.acqua))return null;const e={id:G.nextId++,k:'res',tipo,ris:d.ris,qta:d.qta,max:d.qta,tx,ty,size:1,owner:-1};G.ents.push(e);occupa(e,e);return e;}
+function creaAnimale(x,y){const d=NODI.cervo;const e={id:G.nextId++,k:'res',tipo:'cervo',ris:'cibo',qta:d.qta,max:d.qta,x,y,tx:x|0,ty:y|0,size:1,owner:-1,mobile:true,vivo:true,home:[x,y],dest:null,pausa:G.rng()*3,face:1,moving:false};G.ents.push(e);return e;}
+function branco(cx,cy,n){let k=0;for(let t=0;t<30&&k<n;t++){const x=cx+(G.rng()-.5)*3,y=cy+(G.rng()-.5)*3;if(!bloccato(x|0,y|0,false)){creaAnimale(x,y);k++;}}}
+function aggiornaAnimale(a,dt){
+ a.moving=false;if(!a.vivo)return;
+ if(!a.dest){a.pausa-=dt;if(a.pausa>0)return;const an=G.rng()*TAU,r=G.rng()*2.5,nx=a.home[0]+Math.cos(an)*r,ny=a.home[1]+Math.sin(an)*r;if(!bloccato(nx|0,ny|0,false))a.dest=[nx,ny];a.pausa=1.5+G.rng()*4;return;}
+ const dx=a.dest[0]-a.x,dy=a.dest[1]-a.y,d=Math.hypot(dx,dy);
+ if(d<0.05){a.dest=null;return;}
+ const s=Math.min(d,0.55*dt),nx=a.x+dx/d*s,ny=a.y+dy/d*s;
+ if(bloccato(nx|0,ny|0,false)){a.dest=null;return;}
+ a.x=nx;a.y=ny;a.tx=a.x|0;a.ty=a.y|0;if(Math.abs(dx)>0.01)a.face=dx>0?1:-1;a.moving=true;
+}
 function creaEdificio(tipo,owner,tx,ty,completo){const d=EDIFICI[tipo];const e={id:G.nextId++,k:'bld',tipo,owner,tx,ty,size:d.size,maxHp:d.hp,hp:completo?d.hp:1,prog:completo?1:0,completo:false,coda:[],qt:0,cd:1,rally:null,attesa:false};G.ents.push(e);occupa(e,e);if(completo)completa(e);return e;}
 function completa(b){b.completo=true;const d=EDIFICI[b.tipo];if(d.campo){b.ris='cibo';b.qta=d.campo;b.max=d.campo;}}
 function creaUnita(tipo,owner,x,y){
@@ -244,7 +278,7 @@ function creaUnita(tipo,owner,x,y){
 }
 function muori(e){
  if(e.dead)return;e.dead=true;
- if(e.k!=='unit')occupa(e,null);
+ if(e.k!=='unit'&&!e.mobile)occupa(e,null);
  if(e.bordo&&e.bordo.length){if(e.owner===0)msg('🛶 Una zattera è affondata con '+e.bordo.length+' unità');e.bordo.length=0;}
  if(e.k==='bld'){
   G.fx.push({k:'crollo',x:e.tx+e.size/2,y:e.ty+e.size/2,t:0});
@@ -302,6 +336,8 @@ function generaMappa(){
   for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])creaNodo(t,cx+a,cy+b);
   for(let j=0;j<14;j++){const a=R()*TAU,r=2.5+R()*(I.r-3);creaNodo('albero',Math.floor(I.x+Math.cos(a)*r),Math.floor(I.y+Math.sin(a)*r));}
  });
+ for(const P of G.players){const[bx,by]=P.base;for(const a of[P.dir+2.2,P.dir-2.2]){let x=bx+Math.cos(a)*10,y=by+Math.sin(a)*10;if(!bloccato(x|0,y|0,false))branco(x,y,4);}}
+ for(let i=0;i<Math.round(5*area);i++){const x=4+R()*(MW-8),y=4+R()*(MH-8);if(lontano(x,y,13)&&!bloccato(x|0,y|0,false))branco(x,y,3);}
  pesci();
 }
 function pennello(x,y,r,t,soloAcqua){
@@ -535,7 +571,7 @@ function avvicina(u,e,reach,dt){
  const r=rettangolo(e);
  if(distRect(u.x,u.y,r)<=reach+0.35){u.path=null;const[cx]=centroDi(e);if(Math.abs(cx-u.x)>0.05)u.face=cx>u.x?1:-1;return 1;}
  u.repath-=dt;
- if(!u.path||(!u.path.length&&u.path.ok)||(e.k==='unit'&&u.repath<=0)){u.path=pathVerso(u,e,reach);u.repath=0.7;}
+ if(!u.path||(!u.path.length&&u.path.ok)||((e.k==='unit'||(e.mobile&&e.vivo))&&u.repath<=0)){u.path=pathVerso(u,e,reach);u.repath=0.7;}
  if(u.path.length)segui(u,dt);else if(!u.path.ok)return -1;
  return 0;
 }
@@ -560,7 +596,7 @@ function cercaNodo(u,tipo,raggio){
   if(e.k==='bld'){if(e.owner!==u.owner||!e.completo||!campoLibero(e,u))continue;}
   else if(e.k!=='res')continue;
   if(u.owner===0&&!G.explored[e.ty*MW+e.tx])continue;
-  const d=(e.tx+e.size/2-u.x)**2+(e.ty+e.size/2-u.y)**2;if(d<bd){bd=d;best=e;}
+  const[ex,ey]=centroDi(e),d=(ex-u.x)**2+(ey-u.y)**2;if(d<bd){bd=d;best=e;}
  }
  return best;
 }
@@ -634,8 +670,9 @@ function statoRaccolta(u,dt){
  const a=avvicina(u,r,0.75,dt);
  if(a===-1){u.evita=r.id;u.bersaglio=cercaNodo(u,u.risTipo);u.path=null;if(!u.bersaglio)u.stato=u.carico>0?'return':'idle';return;}
  if(a===1){
+  if(r.mobile&&r.vivo){r.vivo=false;r.dest=null;G.fx.push({k:'colpo',x:r.x,y:r.y,t:0});}
   u.lavora=true;u.caricoTipo=r.ris;
-  const tasso=(r.k==='res'?NODI[r.tipo].tasso:0.6)*tassoR(u.owner,r.ris);
+  const tasso=(r.k==='res'?NODI[r.tipo].tasso:0.6*(G.players[u.owner].tech.aratro?1.25:1))*tassoR(u.owner,r.ris);
   const q=Math.min(tasso*dt,r.qta,CARICO-u.carico);
   u.carico+=q;r.qta-=q;
   if(r.qta<=1e-3)muori(r);
@@ -675,9 +712,9 @@ function statoAttacco(u,dt){
  const t=u.bersaglio,d=UNITA[u.tipo];
  if(!t||t.dead||!nemici(u.owner,t.owner)){u.bersaglio=null;u.stato='idle';u.scan=0;return;}
  if(t.k==='unit'&&u.owner===0&&!G.visible[(t.y|0)*MW+(t.x|0)]&&distRect(u.x,u.y,rettangolo(t))>d.vista){ferma(u);return;}
- const a=avvicina(u,t,Math.max(d.range,0.75),dt);
+ const rg=rangeU(u),a=avvicina(u,t,Math.max(rg,0.75),dt);
  if(a===-1){u.ignoraId=t.id;u.ignoraT=G.t+6;ferma(u);return;}
- if(a===1&&u.cd<=0){u.cd=d.cd;u.colpo=0.2;colpisci(u,t,d.atk,d.range>1.5);}
+ if(a===1&&u.cd<=0){u.cd=d.cd;u.colpo=0.2;colpisci(u,t,atkU(u),rg>1.5);}
 }
 function curaAuto(u,dt){
  const d=UNITA.sciamano;let t=u.curaT;
@@ -695,7 +732,7 @@ function curaAuto(u,dt){
 }
 function colpisci(src,t,atk,distanza){
  if(distanza){const[sx,sy]=centroDi(src),[tx,ty]=centroDi(t);G.proj.push({x:sx,y:sy,t,atk,src,sp:src.k==='bld'?10:9,pietra:src.k==='bld',ang:0,d0:Math.hypot(tx-sx,ty-sy)});}
- else danneggia(t,t.k==='bld'&&src.tipo!=='guerriero'?atk*0.6:atk,src);
+ else{let dm=t.k==='bld'&&!MISCHIA_B.includes(src.tipo)?atk*0.6:atk;if(src.tipo==='carro'&&TIRO_B.includes(t.tipo))dm*=1.6;danneggia(t,dm,src);}
 }
 function danneggia(t,dmg,src){
  if(t.dead)return;
@@ -710,9 +747,25 @@ function danneggia(t,dmg,src){
 function allarme(x,y){if(G.t-G.ultimoAllarme>12){G.ultimoAllarme=G.t;msg('⚠️ Sei sotto attacco!');G.ping={x,y,t:G.t};}}
 
 /* ---------------- edifici ---------------- */
+function avviaRicerca(b,id,silenzioso){
+ const o=b.owner,P=G.players[o],def=id==='era'?ERE[P.era+1]:TECNO[id];
+ if(!def||def.inArrivo||b.ric)return false;
+ if(id!=='era'&&(P.tech[id]||G.ents.some(e=>e.owner===o&&e.ric&&e.ric.id===id)))return false;
+ if(!puoPagare(o,def.costo)){if(!silenzioso)msg('Risorse insufficienti per: '+def.nome);return false;}
+ paga(o,def.costo);b.ric={id,t:0,tot:def.tempo};chiaveAtt='';
+ if(!silenzioso&&id==='era')msg('⏳ Il passaggio all\''+def.nome+' è iniziato');
+ return true;
+}
+function annullaRicerca(b){const r=b.ric;if(!r)return;const P=G.players[b.owner],def=r.id==='era'?ERE[P.era+1]:TECNO[r.id];rimborsa(b.owner,def.costo);b.ric=null;chiaveAtt='';}
+function completaRicerca(b){
+ const r=b.ric,P=G.players[b.owner];b.ric=null;chiaveAtt='';
+ if(r.id==='era'){P.era++;const E=ERE[P.era];if(b.owner===0)msg('🎉 La tua tribù entra nell\''+E.nome+'!');else msg('📜 La '+P.nome+' è entrata nell\''+E.nome);}
+ else{P.tech[r.id]=true;if(b.owner===0)msg(TECNO[r.id].ic+' Ricerca completata: '+TECNO[r.id].nome);}
+}
 function aggiornaEdificio(b,dt){
  if(!b.completo)return;const d=EDIFICI[b.tipo];
- if(b.coda.length){
+ if(b.ric){b.ric.t+=dt;if(b.ric.t>=b.ric.tot)completaRicerca(b);}
+ else if(b.coda.length){
   const tipo=b.coda[0];
   if(G.pop[b.owner]>=G.popMax[b.owner])b.attesa=true;
   else{b.attesa=false;b.qt+=dt;if(b.qt>=UNITA[tipo].tempo){b.qt=0;b.coda.shift();generaUnita(b,tipo);}}
@@ -727,6 +780,7 @@ function generaUnita(b,tipo){
 }
 function addestra(b,tipo,silenzioso){
  const o=b.owner,c=costoU(o,tipo);
+ if(!disponibile(o,UNITA[tipo]))return false;
  if(b.coda.length>=5){if(!silenzioso)msg('Coda piena (max 5)');return false;}
  let inCoda=0;for(const e of G.ents)if(e.k==='bld'&&!e.dead&&e.owner===o)inCoda+=e.coda.length;
  if(G.pop[o]+inCoda>=G.popMax[o]){if(!silenzioso)msg(G.popMax[o]>=G.limitePop?'Hai raggiunto il limite di popolazione':'Popolazione al massimo: costruisci capanne 🛖');return false;}
@@ -744,6 +798,7 @@ function puoPiazzare(tipo,tx,ty){
 }
 function avviaPiazzamento(tipo){
  const d=EDIFICI[tipo];
+ if(!disponibile(0,d)){msg('Disponibile nell\'Età del Bronzo');return;}
  if(!puoPagare(0,d.costo)){msg('Risorse insufficienti per: '+d.nome);return;}
  G.placing={tipo,tx:-99,ty:-99};
  if(tocco)msg('Tocca la mappa per posizionare, poi tocca di nuovo per confermare');else aggiornaFantasma(mouse.x,mouse.y);
@@ -799,14 +854,21 @@ function aggiornaAI(p,dt){
   const tipi=Object.keys(quota).sort((a,b)=>(cnt[a]-quota[a]*villici.length)-(cnt[b]-quota[b]*villici.length));
   for(const t of tipi){const r=cercaNodo(v,t,40);if(r){ordinaRaccogli(v,r);cnt[t]++;break;}}
  }
- if(centro&&villici.length+centro.coda.length<D.villici&&centro.coda.length<2)addestra(centro,'popolano',true);
+ let risparmia=false;
+ if(P.era===0&&centro&&!centro.ric&&villici.length>=Math.min(D.villici,10)&&(n('caserma')||G.t>420)){if(!avviaRicerca(centro,'era',true))risparmia=!(ai.allarme&&G.t-ai.allarme.t<20);}
+ if(P.era>=1&&centro&&!centro.ric&&R.cibo>300){for(const id of['asciaBronzo','aratro'])if(!P.tech[id]&&avviaRicerca(centro,id,true))break;}
+ for(const b of bld.fonderia||[])if(b.completo&&!b.ric&&R.cibo>150){for(const id of['armiBronzo','punteBronzo'])if(!P.tech[id]&&avviaRicerca(b,id,true))break;}
+ if(centro&&!centro.ric&&!risparmia&&villici.length+centro.coda.length<D.villici&&centro.coda.length<2)addestra(centro,'popolano',true);
  if(cantieri.length<2&&villici.length>=3){
   let selv=0;for(const e of G.ents)if(e.tipo==='cespuglio'&&!e.dead&&(e.tx-base[0])**2+(e.ty-base[1])**2<144)selv++;
   const lista=[];
   if(G.popMax[p]-G.pop[p]<=4&&G.popMax[p]<G.limitePop&&!cantieri.some(c=>c.tipo==='capanna'))lista.push('capanna');
   if(villici.length>=6&&!n('caserma'))lista.push('caserma');
   if(navale&&villici.length>=7&&n('caserma')&&!n('approdo'))lista.push('approdo');
-  if((selv<3||(R.cibo<40&&R.legno>=120))&&n('campo')<Math.ceil(villici.length*0.45))lista.push('campo');
+  if(P.era>=1&&(selv<3||(R.cibo<40&&R.legno>=120))&&n('campo')<Math.ceil(villici.length*0.45))lista.push('campo');
+  if(P.era>=1&&villici.length>=10&&!n('fonderia'))lista.push('fonderia');
+  if(P.era>=1&&villici.length>=14&&!n('scuderia')&&P.diff!=='facile')lista.push('scuderia');
+  if(P.era>=1&&P.diff==='difficile'&&n('torre')<2&&villici.length>=12)lista.push('torre');
   if(villici.length>=8&&!n('deposito'))lista.push('deposito');
   if(villici.length>=10&&!n('santuario'))lista.push('santuario');
   if(villici.length>=14&&n('caserma')<2&&P.diff!=='facile')lista.push('caserma');
@@ -815,11 +877,15 @@ function aggiornaAI(p,dt){
    let pos=null;
    if(cosa==='deposito'){const t=cercaNodo({x:base[0],y:base[1],owner:p,evita:0},'legno',30);if(t)pos=postoAI(cosa,t.tx+.5,t.ty+.5,2,5);}
    else if(cosa==='approdo')pos=postoAI(cosa,base[0],base[1],3,26);
-   else pos=postoAI(cosa,base[0],base[1],cosa==='campo'?3:4,cosa==='campo'?9:13);
+   else pos=postoAI(cosa,base[0],base[1],cosa==='campo'?3:4,cosa==='campo'?9:cosa==='torre'?8:13);
    if(pos){paga(p,EDIFICI[cosa].costo);spingiFuori(creaEdificio(cosa,p,pos[0],pos[1],false));break;}
   }
  }
- for(const b of bld.caserma||[])if(b.completo&&b.coda.length<2&&R.cibo>=(villici.length<D.villici?110:60))addestra(b,G.rng()<0.6?'guerriero':'cacciatore',true);
+ const scegli=()=>{const r=G.rng();if(P.era>=1)return r<0.4?'spadaccino':r<0.75?'arciere':r<0.9?'guerriero':'cacciatore';return r<0.6?'guerriero':'cacciatore';};
+ if(!risparmia){
+  for(const b of bld.caserma||[])if(b.completo&&b.coda.length<2&&R.cibo>=(villici.length<D.villici?110:60))addestra(b,scegli(),true);
+  for(const b of bld.scuderia||[])if(b.completo&&b.coda.length<1&&R.cibo>=120)addestra(b,'carro',true);
+ }
  for(const b of bld.santuario||[])if(b.completo&&b.coda.length<1&&sci.length<D.sciamani)addestra(b,'sciamano',true);
  for(const b of bld.approdo||[])if(b.completo&&b.coda.length<1){
   if(navale&&zat.length<(P.diff==='difficile'?3:2))addestra(b,'zattera',true);
@@ -858,7 +924,7 @@ function aggiornaAI(p,dt){
 /* ---------------- ciclo di gioco ---------------- */
 function aggiorna(dt){
  G.t+=dt;contaPop();
- for(const e of G.ents){if(e.dead)continue;if(e.k==='unit')aggiornaUnita(e,dt);else if(e.k==='bld')aggiornaEdificio(e,dt);}
+ for(const e of G.ents){if(e.dead)continue;if(e.k==='unit')aggiornaUnita(e,dt);else if(e.k==='bld')aggiornaEdificio(e,dt);else if(e.mobile)aggiornaAnimale(e,dt);}
  separa();
  for(const p of G.proj){
   const t=p.t;if(t.dead){p.done=true;continue;}
@@ -1079,9 +1145,64 @@ const ARTE={
   m.filter(q=>q[2]>=0).forEach(([a,b])=>menhir(x,a,b,20));
  }
 };
-const ANIM={centro:{flag:[0.62,-0.1,46],smoke:[0.03,-0.08,-61],fire:[0.18,0.55]},caserma:{flag:[0.0,-0.92,40]},santuario:{fire:[-0.3,0.35]},deposito:{},approdo:{flag:[0.75,-0.05,34]},capanna:{smoke:[0,0.1,-50]},campo:{}};
+function scatola(x,cx,cy,w,h,alt,cT,cL,cR){
+ x.fillStyle=cL;x.beginPath();x.moveTo(cx-w,cy);x.lineTo(cx,cy+h);x.lineTo(cx,cy+h-alt);x.lineTo(cx-w,cy-alt);x.closePath();x.fill();
+ x.fillStyle=cR;x.beginPath();x.moveTo(cx,cy+h);x.lineTo(cx+w,cy);x.lineTo(cx+w,cy-alt);x.lineTo(cx,cy+h-alt);x.closePath();x.fill();
+ rombo(x,cx,cy-alt,w,h);x.fillStyle=cT;x.fill();
+}
+function facciaL(cx,cy,w,h,alt,u,v){return[cx-w+u*w,cy+u*h-v*alt];}
+function facciaR(cx,cy,w,h,alt,u,v){return[cx+u*w,cy+h-u*h-v*alt];}
+function quad(x,pts){x.beginPath();x.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)x.lineTo(...pts[i]);x.closePath();x.fill();}
+function casaMattoni(x,cx,cy,w,h,alt,col){
+ x.fillStyle='rgba(0,0,0,.28)';rombo(x,cx+alt*0.5,cy+alt*0.18,w*1.05,h*1.05);x.fill();
+ scatola(x,cx,cy,w,h,alt,'#b39064','#d6ae78','#9c7648');
+ x.fillStyle='rgba(120,85,45,.25)';for(let i=0;i<5;i++){const[a,b]=facciaL(cx,cy,w,h,alt,0.1+i*0.18,0.3+((i*37)%5)*0.1);x.fillRect(a,b,5,2);const[c2,d2]=facciaR(cx,cy,w,h,alt,0.1+i*0.18,0.25+((i*53)%5)*0.1);x.fillRect(c2,d2,5,2);}
+ x.fillStyle='#5a3a1c';for(let i=1;i<6;i++){const[a,b]=facciaL(cx,cy,w,h,alt,i/6,0.9);x.fillRect(a-1.5,b-1,3,3);const[c2,d2]=facciaR(cx,cy,w,h,alt,i/6,0.9);x.fillRect(c2-1.5,d2-1,3,3);}
+ x.fillStyle='#2a1a0c';quad(x,[facciaL(cx,cy,w,h,alt,0.42,0),facciaL(cx,cy,w,h,alt,0.62,0),facciaL(cx,cy,w,h,alt,0.62,0.62),facciaL(cx,cy,w,h,alt,0.42,0.62)]);
+ quad(x,[facciaR(cx,cy,w,h,alt,0.4,0.45),facciaR(cx,cy,w,h,alt,0.55,0.45),facciaR(cx,cy,w,h,alt,0.55,0.68),facciaR(cx,cy,w,h,alt,0.4,0.68)]);
+ x.fillStyle=col;quad(x,[facciaL(cx,cy,w,h,alt,0.38,0.66),facciaL(cx,cy,w,h,alt,0.66,0.66),facciaL(cx,cy,w,h,alt,0.66,0.78),facciaL(cx,cy,w,h,alt,0.38,0.78)]);
+ x.strokeStyle='#8a6a40';x.lineWidth=2;rombo(x,cx,cy-alt,w,h);x.stroke();
+}
+ARTE.capanna1=(x,W,H,col)=>{rombo(x,0,0,W*0.9,H*0.9);x.fillStyle='rgba(150,120,80,.5)';x.fill();casaMattoni(x,0,H*0.05,W*0.62,H*0.62,24,col);x.fillStyle='#a3825a';ell(x,W*0.55,H*0.2,4,6);x.fillStyle='#8a6a40';ell(x,W*0.55,H*0.2-6,3,1.2);};
+ARTE.centro1=(x,W,H,col)=>{
+ rombo(x,0,0,W*0.98,H*0.98);x.fillStyle='rgba(160,128,86,.65)';x.fill();
+ casaMattoni(x,W*0.05,-H*0.05,W*0.55,H*0.55,30,col);
+ const tx=W*0.05-W*0.18,ty=-H*0.05-30-H*0.02;casaMattoni(x,tx,ty,W*0.26,H*0.26,18,col);
+ casaMattoni(x,-W*0.55,H*0.2,W*0.22,H*0.22,16,col);
+ for(const[a,b]of[[W*0.5,H*0.35],[W*0.58,H*0.28],[W*0.42,H*0.42]]){x.fillStyle='#b86a3a';ell(x,a,b-6,4,6);x.fillStyle='#8a4a22';ell(x,a,b-12,2.2,1);}
+ ceppi(x,W*0.2,H*0.58);
+};
+ARTE.fonderia=(x,W,H,col)=>{
+ rombo(x,0,0,W*0.92,H*0.92);x.fillStyle='rgba(90,80,70,.6)';x.fill();
+ casaMattoni(x,-W*0.08,-H*0.08,W*0.55,H*0.55,22,col);
+ scatola(x,W*0.25,-H*0.3-22,6,3,26,'#6e6258','#8a7c70','#5e544a');
+ x.fillStyle='#2a1a0c';x.beginPath();x.ellipse(-W*0.35,H*0.25-10,6,8,0,Math.PI,0);x.fill();x.fillRect(-W*0.35-6,H*0.25-10,12,10);
+ x.fillStyle='#4a4a4e';x.fillRect(W*0.32,H*0.32-8,14,5);x.fillRect(W*0.36,H*0.32-3,6,6);
+ for(let i=0;i<3;i++){x.fillStyle='#c9862e';x.fillRect(W*0.1+i*6,H*0.5-4,5,3);}
+};
+ARTE.scuderia=(x,W,H,col)=>{
+ rombo(x,0,0,W*0.96,H*0.96);x.fillStyle='rgba(150,120,70,.6)';x.fill();
+ const k=0.92,Lp=[-W*k,0],Tp=[0,-H*k],Rp=[W*k,0],Bp=[0,H*k];
+ const recinto=(a,b)=>{x.strokeStyle='#6e4a28';x.lineWidth=2;for(const hh of[6,12]){x.beginPath();x.moveTo(a[0],a[1]-hh);x.lineTo(b[0],b[1]-hh);x.stroke();}const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/14);for(let i=0;i<=n;i++){const f=i/n;x.fillStyle='#5a3a1c';x.fillRect(a[0]+(b[0]-a[0])*f-1.5,a[1]+(b[1]-a[1])*f-15,3,15);}};
+ recinto(Lp,Tp);recinto(Tp,Rp);
+ scatola(x,-W*0.15,-H*0.3,W*0.45,H*0.45,22,'#8a5a30','#b48a5a','#8a6a40');
+ x.fillStyle='#6e4422';quad(x,[[-W*0.15-W*0.5,-H*0.3-20],[-W*0.15,-H*0.3-H*0.5-34],[-W*0.15+W*0.5,-H*0.3-20],[-W*0.15,-H*0.3+H*0.5-8]]);
+ x.fillStyle='#d8c060';ell(x,W*0.35,-H*0.05-5,10,6);x.fillStyle='#b8a040';ell(x,W*0.35,-H*0.05-9,7,3);
+ x.fillStyle=col;x.fillRect(-W*0.15-4,-H*0.3+H*0.45-16,8,5);
+ recinto(Rp,Bp);recinto(Lp,Bp);
+};
+ARTE.torre=(x,W,H,col)=>{
+ x.fillStyle='rgba(0,0,0,.3)';rombo(x,14,6,W*0.8,H*0.8);x.fill();
+ scatola(x,0,0,W*0.7,H*0.7,62,'#9a9284','#c4bcae','#8a8274');
+ x.strokeStyle='rgba(80,72,62,.5)';x.lineWidth=1;for(let i=1;i<8;i++){const v=i/8;x.beginPath();x.moveTo(...facciaL(0,0,W*0.7,H*0.7,62,0,v));x.lineTo(...facciaL(0,0,W*0.7,H*0.7,62,1,v));x.lineTo(...facciaR(0,0,W*0.7,H*0.7,62,1,v));x.stroke();}
+ for(const[u,v]of[[-1,0],[0,-1],[1,0],[0,1]])scatola(x,u*W*0.55,-62+v*H*0.55,4,2,6,'#a8a092','#c4bcae','#8a8274');
+ x.fillStyle='#2a1a0c';quad(x,[facciaL(0,0,W*0.7,H*0.7,62,0.45,0.55),facciaL(0,0,W*0.7,H*0.7,62,0.55,0.55),facciaL(0,0,W*0.7,H*0.7,62,0.55,0.75),facciaL(0,0,W*0.7,H*0.7,62,0.45,0.75)]);
+ x.fillStyle=col;quad(x,[facciaR(0,0,W*0.7,H*0.7,62,0.3,0.8),facciaR(0,0,W*0.7,H*0.7,62,0.7,0.8),facciaR(0,0,W*0.7,H*0.7,62,0.7,0.6),facciaR(0,0,W*0.7,H*0.7,62,0.3,0.6)]);
+};
+ARTE.caserma1=(x,W,H,col)=>{ARTE.caserma(x,W,H,col);for(const[a,b]of[[-W*0.6,-H*0.05],[-W*0.45,H*0.05],[W*0.45,-H*0.1]]){x.fillStyle='#b87a2a';ell(x,a,b-12,5,6);x.fillStyle='#e0a84a';ell(x,a-1,b-13,3,3.6);x.fillStyle=col;circ(x,a,b-12,1.6);}};
+const ANIM={centro1:{flagPx:[-8,-80,26]},capanna1:{},fonderia:{smokePx:[16,-76],glowPx:[-21,4]},torre:{flagPx:[0,-66,22]},scuderia:{},centro:{flag:[0.62,-0.1,46],smoke:[0.03,-0.08,-61],fire:[0.18,0.55]},caserma:{flag:[0.0,-0.92,40]},santuario:{fire:[-0.3,0.35]},deposito:{},approdo:{flag:[0.75,-0.05,34]},capanna:{smoke:[0,0.1,-50]},campo:{}};
 const ALTO=130;
-function sprEdificio(tipo,col){const s=EDIFICI[tipo].size,W=s*HW,H=s*HH,w=W*2+40,h=H*2+ALTO+20;return spr('b_'+tipo+col,w,h,x=>{x.translate(w/2,ALTO+H);ARTE[tipo](x,W,H,col);});}
+function sprEdificio(tipo,col,era){era=era||0;const s=EDIFICI[tipo].size,W=s*HW,H=s*HH,w=W*2+40,h=H*2+ALTO+20,f=ARTE[tipo+era]||ARTE[tipo];return spr('b_'+tipo+col+era,w,h,x=>{x.translate(w/2,ALTO+H);f(x,W,H,col);});}
 function bandiera(c,x,y,col,h){
  h=h||34;c.strokeStyle='#3a2410';c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x,y-h);c.stroke();
  const w=Math.sin(G.t*4+x*0.1)*2.5,t=y-h;c.fillStyle=col;c.beginPath();c.moveTo(x,t);c.quadraticCurveTo(x+9,t+2+w,x+18,t+5+w);c.quadraticCurveTo(x+9,t+8+w,x,t+12);c.closePath();c.fill();
@@ -1095,7 +1216,7 @@ function fuoco(c,x,y){
 function fumo(c,x,y){for(let k=0;k<4;k++){const p=(G.t*0.35+k/4)%1;c.fillStyle=`rgba(200,200,200,${0.3*(1-p)})`;circ(c,x+p*10+Math.sin(G.t+k)*2,y-p*36,3+p*7);}}
 function disegnaEdificio(c,b){
  const s=b.size,W=s*HW,H=s*HH,w=W*2+40,h=H*2+ALTO+20,col=G.players[b.owner].colore,[bx,by]=iso(b.tx+s/2,b.ty+s/2);
- const img=sprEdificio(b.tipo,col);
+ const era=eraDi(b.owner),img=sprEdificio(b.tipo,col,era);
  if(!b.completo){
   rombo(c,bx,by,W*0.95,H*0.95);c.fillStyle='rgba(110,80,45,.6)';c.fill();
   const alto=(ALTO+H)*b.prog;
@@ -1105,7 +1226,10 @@ function disegnaEdificio(c,b){
   barra(c,bx-W*0.45,by+H*0.55,W*0.9,b.prog,'#e8c97a');
  }else{
   c.drawImage(img,bx-w/2,by-ALTO-H,w,h);
-  const A=ANIM[b.tipo]||{};
+  const A=ANIM[b.tipo+era]||ANIM[b.tipo]||{};
+  if(A.flagPx)bandiera(c,bx+A.flagPx[0],by+A.flagPx[1],col,A.flagPx[2]);
+  if(A.smokePx)fumo(c,bx+A.smokePx[0],by+A.smokePx[1]);
+  if(A.glowPx){const g=0.5+0.3*Math.sin(G.t*6);c.fillStyle=`rgba(255,140,40,${g})`;ell(c,bx+A.glowPx[0],by+A.glowPx[1],5,4);}
   if(A.fire)fuoco(c,bx+A.fire[0]*W,by+A.fire[1]*H);
   if(A.smoke)fumo(c,bx+A.smoke[0]*W,by+A.smoke[1]*H+A.smoke[2]);
   if(A.flag)bandiera(c,bx+A.flag[0]*W,by+A.flag[1]*H,col,A.flag[2]);
@@ -1118,8 +1242,25 @@ function coloreBarra(o){return o===0?'#58c15a':alleato(0,o)?'#5ab4ff':'#e0483e';
 
 /* --- unità --- */
 function scurisci(hex,k){const[r,g,b]=hexRgb(hex);return`rgb(${r*k|0},${g*k|0},${b*k|0})`;}
+function disegnaCarro(c,u){
+ const[sx,sy]=iso(u.x,u.y),col=G.players[u.owner].colore,f=u.face||1,ph=u.moving?Math.sin(G.t*14+u.id):0,lunge=u.colpo>0?f*3:0,bx=sx+lunge;
+ c.fillStyle='rgba(0,0,0,.3)';ell(c,sx+4,sy+1,20,5);
+ c.strokeStyle='#4a2e18';c.lineWidth=2;c.lineCap='round';
+ for(const[lx,s]of[[6,1],[9,-1],[15,1],[18,-1]]){c.beginPath();c.moveTo(bx+lx*f,sy-11);c.lineTo(bx+lx*f+ph*3*s,sy);c.stroke();}
+ c.fillStyle='#7a4e2c';ell(c,bx+f*12,sy-14,9,5);
+ c.beginPath();c.moveTo(bx+f*17,sy-16);c.lineTo(bx+f*22,sy-25);c.lineTo(bx+f*25,sy-23);c.lineTo(bx+f*20,sy-13);c.closePath();c.fill();
+ ell(c,bx+f*24.5,sy-24,4.2,2.6);c.fillStyle='#2a1a0c';c.fillRect(bx+f*20-1,sy-27,2,6);c.fillRect(bx+f*4-1,sy-17,2,5);
+ c.strokeStyle='#5a3a1c';c.lineWidth=1.5;c.beginPath();c.moveTo(bx+f*4,sy-12);c.lineTo(bx+f*10,sy-13);c.stroke();
+ c.fillStyle='#8a5a2e';c.beginPath();c.moveTo(bx-f*6,sy-10);c.lineTo(bx+f*4,sy-10);c.lineTo(bx+f*4,sy-18);c.lineTo(bx-f*6,sy-16);c.closePath();c.fill();
+ c.fillStyle=col;c.fillRect(Math.min(bx-f*6,bx+f*4),sy-13,10,2.5);
+ c.strokeStyle='#3a2410';c.lineWidth=2;c.beginPath();c.arc(bx-f*1,sy-6,6,0,TAU);c.stroke();c.lineWidth=1;const r=G.t*(u.moving?8:0);for(let i=0;i<4;i++){const a=r+i*Math.PI/4;c.beginPath();c.moveTo(bx-f*1+Math.cos(a)*6,sy-6+Math.sin(a)*6);c.lineTo(bx-f*1-Math.cos(a)*6,sy-6-Math.sin(a)*6);c.stroke();}
+ c.fillStyle=col;c.fillRect(bx-f*1-3,sy-27,6,9);c.fillStyle='#d9a878';circ(c,bx-f*1,sy-30,3.4);c.fillStyle='#c48a32';c.beginPath();c.arc(bx-f*1,sy-31,3.8,Math.PI,0);c.fill();
+ c.strokeStyle='#8b6a3e';c.lineWidth=1.5;c.beginPath();c.moveTo(bx-f*4,sy-18);c.lineTo(bx+f*6,sy-38);c.stroke();
+ if(G.sel.includes(u)||u.hp<u.maxHp)barra(c,sx-12,sy-48,24,u.hp/u.maxHp,coloreBarra(u.owner));
+}
 function disegnaUnita(c,u){
  if(u.naval){disegnaNave(c,u);return;}
+ if(u.tipo==='carro'){disegnaCarro(c,u);return;}
  const[sx,sy]=iso(u.x,u.y),col=G.players[u.owner].colore,scuro=scurisci(col,0.65),f=u.face||1;
  const t=G.t*10+u.id,passo=u.moving?Math.sin(t):0,bob=u.moving?Math.abs(Math.cos(t))*1.4:0,lunge=u.colpo>0?f*2.5:0;
  c.fillStyle='rgba(0,0,0,.3)';ell(c,sx+3,sy+1,9,3.8);
@@ -1134,14 +1275,25 @@ function disegnaUnita(c,u){
  c.fillStyle='rgba(0,0,0,.22)';c.beginPath();c.moveTo(bx+0.5,by-22);c.lineTo(bx+5,by-22);c.lineTo(bx+(robe?7:6),by-(robe?0:9));c.lineTo(bx+0.5,by-(robe?0:9));c.closePath();c.fill();
  if(robe){c.fillStyle=col;c.fillRect(bx-6,by-3,13,2.5);c.fillRect(bx-1,by-22,2.5,20);}
  c.fillStyle='#7a5230';c.fillRect(bx-5.5,by-13,11,2.5);
+ if(u.tipo==='spadaccino'||u.tipo==='arciere'){c.fillStyle='#6b4e30';c.fillRect(bx-5.5,by-22,11,3);}
  if(u.tipo==='guerriero'){c.fillStyle='#8a6a48';c.beginPath();c.ellipse(bx-f*1,by-21,7,3.5,0,0,TAU);c.fill();c.fillStyle='#6b4e30';c.beginPath();c.ellipse(bx-f*1,by-20,7,2,0,0,Math.PI);c.fill();}
  c.fillStyle='#d9a878';circ(c,bx+f*0.5,by-26,4.6);
  c.fillStyle='rgba(0,0,0,.15)';c.beginPath();c.arc(bx+f*0.5,by-26,4.6,-Math.PI/2,Math.PI/2);c.fill();
  c.fillStyle=robe?'#cfcfcf':'#3a2414';c.beginPath();c.arc(bx+f*0.5,by-26.6,4.8,Math.PI,0);c.fill();
  if(u.tipo==='guerriero'){c.fillStyle='#3a2414';c.beginPath();c.arc(bx+f*0.5,by-24,3.6,0.2,Math.PI-0.2);c.fill();}
+ if(u.tipo==='spadaccino'){c.fillStyle='#c48a32';c.beginPath();c.arc(bx+f*0.5,by-27,5.2,Math.PI,0);c.fill();c.fillRect(bx+f*0.5-5.2,by-27.5,10.4,1.8);c.fillStyle=col;c.fillRect(bx+f*0.5-1,by-35,2,4);}
  if(robe){for(const[dx,cc]of[[-3,col],[0,'#f1e4c6'],[3,col]]){c.fillStyle=cc;c.beginPath();c.moveTo(bx+dx-1.4,by-30);c.lineTo(bx+dx*1.3,by-38);c.lineTo(bx+dx+1.4,by-30);c.fill();}}
  c.fillStyle='#d9a878';
- if(u.tipo==='guerriero'){
+ if(u.tipo==='spadaccino'){
+  const a=u.colpo>0?-0.1:-0.9,ex=bx+f*5+Math.cos(a)*11*f,ey=by-17+Math.sin(a)*11;
+  c.strokeStyle='#d9a84a';c.lineWidth=2.2;c.beginPath();c.moveTo(bx+f*5,by-17);c.lineTo(ex,ey);c.stroke();c.fillStyle='#d9a878';circ(c,bx+f*5,by-17,2);
+  c.fillStyle='#a8702a';circ(c,bx-f*5,by-16,6.2);c.fillStyle='#d8a048';circ(c,bx-f*5.6,by-16.6,4.6);c.fillStyle=col;circ(c,bx-f*5.6,by-16.6,2);
+ }else if(u.tipo==='arciere'){
+  c.fillStyle='#6b4423';c.fillRect(bx-f*7,by-25,4,11);c.strokeStyle='#d8c8a0';c.lineWidth=1;for(let i=0;i<3;i++){c.beginPath();c.moveTo(bx-f*6+i,by-25);c.lineTo(bx-f*6+i,by-29);c.stroke();}
+  c.strokeStyle='#6e4a22';c.lineWidth=1.8;c.beginPath();c.arc(bx+f*7,by-18,8,f>0?-1.25:Math.PI-1.9,f>0?1.25:Math.PI+1.9);c.stroke();
+  c.strokeStyle='rgba(240,230,200,.8)';c.lineWidth=0.8;c.beginPath();c.moveTo(bx+f*7+Math.cos(1.25)*8*f,by-18-Math.sin(1.25)*8);c.lineTo(bx+f*(u.colpo>0?7:3),by-18);c.lineTo(bx+f*7+Math.cos(1.25)*8*f,by-18+Math.sin(1.25)*8);c.stroke();
+  c.fillStyle='#d9a878';circ(c,bx+f*7,by-18,2);
+ }else if(u.tipo==='guerriero'){
   const a=u.colpo>0?-0.2:-1.15,ex=bx+f*5+Math.cos(a)*14*f,ey=by-18+Math.sin(a)*14;
   c.strokeStyle='#5a3a1c';c.lineWidth=3;c.beginPath();c.moveTo(bx+f*5,by-17);c.lineTo(ex,ey);c.stroke();c.fillStyle='#4a2e14';circ(c,ex,ey,3.6);c.fillStyle='#8a8f94';circ(c,ex+1,ey-1,1.2);
   c.fillStyle='#d9a878';circ(c,bx+f*5,by-17,2);
@@ -1185,7 +1337,21 @@ function disegnaNave(c,u){
  }
  if(G.sel.includes(u)||u.hp<u.maxHp)barra(c,sx-13,sy-44,26,u.hp/u.maxHp,coloreBarra(u.owner));
 }
+function disegnaCervo(c,e){
+ const[sx,sy]=iso(e.x,e.y),f=e.face||1;
+ c.fillStyle='rgba(0,0,0,.25)';ell(c,sx+3,sy+1,10,3.5);
+ if(!e.vivo){c.fillStyle='#7a5232';ell(c,sx,sy-3,10,4);c.fillStyle='#5e3e24';ell(c,sx+f*9,sy-4,4,2.6);c.strokeStyle='#4a2e18';c.lineWidth=1.5;c.beginPath();c.moveTo(sx-4,sy-1);c.lineTo(sx-8,sy+3);c.moveTo(sx+2,sy-1);c.lineTo(sx+5,sy+3);c.stroke();return;}
+ const ph=e.moving?Math.sin(G.t*12+e.id):0;
+ c.strokeStyle='#5e3e24';c.lineWidth=1.8;c.lineCap='round';
+ for(const[lx,s]of[[-6,1],[-3,-1],[4,1],[7,-1]]){c.beginPath();c.moveTo(sx+lx*f,sy-9);c.lineTo(sx+lx*f+ph*2*s,sy);c.stroke();}
+ c.fillStyle='#a06e3c';ell(c,sx,sy-11,10,4.5);c.fillStyle='#d8b890';ell(c,sx,sy-9.5,7,1.8);
+ c.fillStyle='#a06e3c';c.beginPath();c.moveTo(sx+f*6,sy-13);c.lineTo(sx+f*10,sy-21);c.lineTo(sx+f*13,sy-20);c.lineTo(sx+f*9,sy-11);c.closePath();c.fill();
+ c.fillStyle='#8e5e32';ell(c,sx+f*12.5,sy-21,3.5,2.4);c.fillStyle='#2a1a0c';circ(c,sx+f*15.5,sy-20.6,0.9);
+ c.fillStyle='#f4ecdc';circ(c,sx-f*10,sy-12,1.8);
+ if(e.id%2){c.strokeStyle='#d9c49a';c.lineWidth=1.2;c.beginPath();c.moveTo(sx+f*11,sy-23);c.lineTo(sx+f*9,sy-30);c.moveTo(sx+f*10,sy-27);c.lineTo(sx+f*7,sy-29);c.moveTo(sx+f*13,sy-23);c.lineTo(sx+f*15,sy-30);c.moveTo(sx+f*14,sy-27);c.lineTo(sx+f*17,sy-28);c.stroke();}
+}
 function disegnaNodo(c,e){
+ if(e.mobile){disegnaCervo(c,e);return;}
  const[sx,sy]=iso(e.tx+.5,e.ty+.5);
  if(e.k==='monte'){c.drawImage(sprPicco(e.v),sx-38,sy-62,76,78);return;}
  if(e.tipo==='albero')c.drawImage(sprAlbero(e.id%4),sx-30,sy-76,60,86);
@@ -1195,9 +1361,10 @@ function disegnaNodo(c,e){
 }
 function visibileE(e){
  if(e.k==='unit')return alleato(0,e.owner)||G.visible[(e.y|0)*MW+(e.x|0)];
+ if(e.mobile)return G.visible[(e.y|0)*MW+(e.x|0)];
  const cx=(e.tx+e.size/2)|0,cy=(e.ty+e.size/2)|0;return G.explored[cy*MW+cx];
 }
-function profondita(e){return e.k==='unit'?e.x+e.y:e.tx+e.ty+e.size;}
+function profondita(e){return e.k==='unit'||e.mobile?e.x+e.y:e.tx+e.ty+e.size;}
 function diamanteTile(c,tx,ty,s){const a=iso(tx,ty),b=iso(tx+s,ty),d=iso(tx+s,ty+s),e=iso(tx,ty+s);c.beginPath();c.moveTo(...a);c.lineTo(...b);c.lineTo(...d);c.lineTo(...e);c.closePath();}
 function disegna(){
  const c=ctx;c.setTransform(DPR,0,0,DPR,0,0);c.fillStyle='#07090c';c.fillRect(0,0,VW,VH);
@@ -1220,12 +1387,12 @@ function disegna(){
  for(const f of G.fx)if(f.k==='seg'){const k=1-f.t/.5,[px,py]=iso(f.x,f.y);c.strokeStyle=f.col;c.lineWidth=2;c.globalAlpha=k;c.beginPath();c.ellipse(px,py,5+k*13,2.5+k*6.5,0,0,TAU);c.stroke();c.globalAlpha=1;}
  for(const e of G.sel){
   c.strokeStyle=e.owner===0?'#9dff7a':e.owner<0?'#ffe27a':alleato(0,e.owner)?'#7ad7ff':'#ff7b6b';c.lineWidth=2;
-  if(e.k==='unit'){const[px,py]=iso(e.x,e.y);c.beginPath();c.ellipse(px,py+1,e.naval?24:12,e.naval?8:6,0,0,TAU);c.stroke();}
+  if(e.k==='unit'||e.mobile){const[px,py]=iso(e.x,e.y);c.beginPath();c.ellipse(px,py+1,e.naval?24:12,e.naval?8:6,0,0,TAU);c.stroke();}
   else{diamanteTile(c,e.tx,e.ty,e.size);c.stroke();}
  }
  for(const e of G.ents){
   if(e.dead)continue;
-  const[px,py]=e.k==='unit'?iso(e.x,e.y):iso(e.tx+e.size/2,e.ty+e.size/2),m=e.k==='bld'?e.size*HW+20:40;
+  const[px,py]=e.k==='unit'||e.mobile?iso(e.x,e.y):iso(e.tx+e.size/2,e.ty+e.size/2),m=e.k==='bld'?e.size*HW+20:40;
   if(px<-m||px>VW+m||py<-30||py>VH+ALTO+e.size*HH)continue;
   if(!visibileE(e))continue;
   L.push([profondita(e),e]);
@@ -1258,7 +1425,7 @@ function disegna(){
  if(G.placing&&G.placing.tx>-50){
   const p=G.placing,s=EDIFICI[p.tipo].size,ok=puoPiazzare(p.tipo,p.tx,p.ty),W=s*HW,H=s*HH,w=W*2+40,h=H*2+ALTO+20,[bx,by]=iso(p.tx+s/2,p.ty+s/2);
   diamanteTile(c,p.tx,p.ty,s);c.fillStyle=ok?'rgba(80,220,80,.25)':'rgba(230,60,60,.38)';c.fill();c.strokeStyle=ok?'#7dff7d':'#ff6b6b';c.lineWidth=2;c.stroke();
-  c.globalAlpha=.6;c.drawImage(sprEdificio(p.tipo,G.players[0].colore),bx-w/2,by-ALTO-H,w,h);c.globalAlpha=1;
+  c.globalAlpha=.6;c.drawImage(sprEdificio(p.tipo,G.players[0].colore,eraDi(0)),bx-w/2,by-ALTO-H,w,h);c.globalAlpha=1;
  }
  if(ptr&&!ptr.touch&&ptr.btn===0&&ptr.moved&&!G.placing){
   c.strokeStyle='#9dff7a';c.lineWidth=1;c.setLineDash([4,3]);c.strokeRect(ptr.sx,ptr.sy,ptr.x-ptr.sx,ptr.y-ptr.sy);c.setLineDash([]);
@@ -1304,6 +1471,7 @@ function uiTick(dt){
  const R=G.players[0].ris;for(const k in RIS)$('#r-'+k).textContent=Math.floor(R[k]);
  const pe=$('#r-pop');pe.textContent=G.pop[0]+'/'+G.popMax[0];pe.style.color=G.pop[0]>=G.popMax[0]?'#ff7b6b':'';
  $('#n-idle').textContent=inattivi().length;
+ {const E=ERE[eraDi(0)];$('#r-era').textContent=E.ic+' '+E.breve;}
  const s=Math.floor(G.t);$('#clock').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
  $('#hud').classList.toggle('on',!!(G.sel.length||G.placing));
  aggiornaInfo();
@@ -1312,7 +1480,8 @@ function uiTick(dt){
 }
 function chiaveAzioni(){
  let k=G.sel.map(e=>e.id).join(',')+'|'+(G.placing?G.placing.tipo:'');
- const b=G.sel[0];if(b&&b.k==='bld')k+='|'+b.completo+'|'+b.coda.join(',');
+ const b=G.sel[0];if(b&&b.k==='bld')k+='|'+b.completo+'|'+b.coda.join(',')+'|'+(b.ric?b.ric.id:'');
+ k+='|'+eraDi(0)+Object.keys(G.players[0].tech).join('');
  k+='|'+Object.values(EDIFICI).map(d=>puoPagare(0,d.costo)?1:0).join('')+Object.keys(UNITA).map(t=>puoPagare(0,costoU(0,t))?1:0).join('');
  return k;
 }
@@ -1323,7 +1492,7 @@ function costruisciAzioni(){
  const sel=G.sel;if(!sel.length)return;
  const uniti=sel.filter(e=>e.k==='unit'&&e.owner===0);
  if(uniti.length){
-  if(uniti.some(u=>u.tipo==='popolano'))for(const t of ORDINE_COSTRUZIONI){const d=EDIFICI[t];add(d.ic,d.breve,fmtCosto(d.costo),()=>avviaPiazzamento(t),puoPagare(0,d.costo),d.nome+'\n'+fmtCosto(d.costo)+'\n'+d.desc);}
+  if(uniti.some(u=>u.tipo==='popolano'))for(const t of ORDINE_COSTRUZIONI){const d=EDIFICI[t];if(!disponibile(0,d))continue;add(d.ic,d.breve,fmtCosto(d.costo),()=>avviaPiazzamento(t),puoPagare(0,d.costo),d.nome+'\n'+fmtCosto(d.costo)+'\n'+d.desc);}
   const zat=uniti.filter(u=>u.bordo&&u.bordo.length);
   if(zat.length)add('⬇','Sbarca',zat.reduce((s,z)=>s+z.bordo.length,0)+' a bordo',()=>zat.forEach(sbarcaQui),true,'Fai scendere a terra le unità a bordo');
   add('✋','Ferma','',()=>uniti.forEach(ferma));
@@ -1331,8 +1500,11 @@ function costruisciAzioni(){
  const b=sel[0];
  if(sel.length===1&&b.k==='bld'&&b.owner===0&&b.completo){
   const d=EDIFICI[b.tipo];
-  for(const t of d.produce||[]){const u=UNITA[t],c=costoU(0,t);add(u.ic,u.breve,fmtCosto(c),()=>addestra(b,t),puoPagare(0,c),u.nome+'\n'+fmtCosto(c)+'\n'+u.desc);}
-  if(b.tipo==='centro')add('⏫','Età Bronzo',fmtCosto(PROSSIMA_ERA.costo),()=>msg("L'"+PROSSIMA_ERA.nome+' arriverà nella prossima versione!'),false,'Avanza: '+PROSSIMA_ERA.nome+' (in arrivo)');
+  const P0=G.players[0];
+  if(b.ric){const def=b.ric.id==='era'?ERE[P0.era+1]:TECNO[b.ric.id];add(def.ic,'Ricerca','✖ annulla',()=>annullaRicerca(b),true,'Annulla '+def.nome+' e recupera le risorse',' q');return;}
+  for(const t of d.produce||[]){const u=UNITA[t];if(!disponibile(0,u))continue;const c=costoU(0,t);add(u.ic,u.breve,fmtCosto(c),()=>addestra(b,t),puoPagare(0,c),u.nome+'\n'+fmtCosto(c)+'\n'+u.desc);}
+  for(const[id,T]of Object.entries(TECNO)){if(T.edificio!==b.tipo||!disponibile(0,T)||P0.tech[id]||G.ents.some(e=>e.owner===0&&e.ric&&e.ric.id===id))continue;add(T.ic,T.nome.split(' ')[0],fmtCosto(T.costo),()=>avviaRicerca(b,id),puoPagare(0,T.costo),T.nome+'\n'+fmtCosto(T.costo)+'\n'+T.desc);}
+  if(b.tipo==='centro'&&ERE[P0.era+1]){const E=ERE[P0.era+1];if(E.inArrivo)add('⏫','Età '+E.breve,'in arrivo',()=>msg("L'"+E.nome+' arriverà nella prossima versione!'),false,E.nome+': in arrivo');else add('⏫','Età '+E.breve,fmtCosto(E.costo),()=>{if(b.coda.length){msg('Prima termina o annulla l\'addestramento in corso');return;}avviaRicerca(b,'era');},puoPagare(0,E.costo),'Passa all\''+E.nome+'\n'+fmtCosto(E.costo)+' · '+E.tempo+' s\n'+E.desc);}
   b.coda.forEach((t,i)=>add(UNITA[t].ic,i===0?'In corso':'In coda','✖',()=>annullaCoda(b,i),true,'Annulla e recupera le risorse',' q'));
  }
 }
@@ -1345,7 +1517,7 @@ function aggiornaInfo(){
   I.innerHTML=`<h3>${s.length} unità</h3>`+Object.entries(cnt).map(([t,n])=>`${UNITA[t].ic} ${UNITA[t].breve}: ${n}`).join('<br>');return;
  }
  const e=s[0];
- if(e.k==='res'){I.innerHTML=`<h3>${NODI[e.tipo].nome}</h3>${RIS[e.ris].ic} ${Math.ceil(e.qta)} / ${e.max}`;return;}
+ if(e.k==='res'){I.innerHTML=`<h3>${e.mobile&&!e.vivo?'Cervo cacciato':NODI[e.tipo].nome}</h3>${RIS[e.ris].ic} ${Math.ceil(e.qta)} / ${e.max}`+(e.mobile&&e.vivo?'<br><span class="dim">Manda un popolano a cacciarlo</span>':'');return;}
  const P=G.players[e.owner],chi=e.owner!==0?` <span style="color:${P.colore}">(${P.nome}${alleato(0,e.owner)?', alleata':''})</span>`:'';
  const vita=`❤️ ${Math.ceil(e.hp)}/${e.maxHp}<div class="bar"><i style="width:${e.hp/e.maxHp*100}%"></i></div>`;
  if(e.k==='unit'){
@@ -1359,6 +1531,7 @@ function aggiornaInfo(){
   const d=EDIFICI[e.tipo];let h=`<h3>${d.ic} ${d.nome}${chi}</h3>${vita}`;
   if(!e.completo)h+=`Costruzione ${Math.floor(e.prog*100)}%<div class="bar p"><i style="width:${e.prog*100}%"></i></div>`;
   else if(d.campo)h+=`🍖 ${Math.ceil(e.qta)} / ${e.max}`;
+  else if(e.owner===0&&e.ric){const def=e.ric.id==='era'?ERE[eraDi(0)+1]:TECNO[e.ric.id];h+=`${def.ic} ${def.nome} ${Math.floor(e.ric.t/e.ric.tot*100)}%<div class="bar p"><i style="width:${e.ric.t/e.ric.tot*100}%"></i></div>`;}
   else if(e.owner===0&&e.coda.length){const u=UNITA[e.coda[0]];h+=`${u.ic} ${u.breve} ${Math.floor(e.qt/u.tempo*100)}%<div class="bar p"><i style="width:${e.qt/u.tempo*100}%"></i></div>`+(e.attesa?'<span style="color:#ff8a80">Popolazione piena!</span>':'');}
   else if(e.owner===0)h+=`<span class="dim">${d.desc}</span>`;
   I.innerHTML=h;
@@ -1372,7 +1545,7 @@ function posC(e){const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.cl
 function aggiornaFantasma(sx,sy){if(!G.placing)return;const[wx,wy]=mondo(sx,sy),s=EDIFICI[G.placing.tipo].size;G.placing.tx=Math.floor(wx-s/2+.5);G.placing.ty=Math.floor(wy-s/2+.5);}
 function entitaA(wx,wy){
  const[cx,cy]=iso(wx,wy);let best=null,bd=18;
- for(const e of G.ents){if(e.k!=='unit'||e.dead||!visibileE(e))continue;const[px,py]=iso(e.x,e.y),d=Math.hypot(px-cx,py-(e.naval?6:14)-cy);if(d<bd){bd=d;best=e;}}
+ for(const e of G.ents){if((e.k!=='unit'&&!e.mobile)||e.dead||!visibileE(e))continue;const[px,py]=iso(e.x,e.y),d=Math.hypot(px-cx,py-(e.naval?6:14)-cy);if(d<bd){bd=d;best=e;}}
  if(best)return best;
  const tx=Math.floor(wx),ty=Math.floor(wy),alto=b=>b.k==='bld'||b.tipo==='albero';
  for(let k=0;k<4;k++){
@@ -1536,7 +1709,8 @@ function mostraGuida(){
   ['Dare ordini','PC: click destro. Touch: con unità selezionate tocca il terreno, una risorsa, un cantiere o un nemico.'],
   ['Visuale','PC: WASD, frecce o bordi dello schermo. Touch: trascina il dito. Minimappa: tocca per spostarti.'],
   ['Costruire','Seleziona un popolano, scegli l\'edificio e posizionalo (su touch: tocca per spostare, tocca di nuovo per confermare).'],
-  ['Cibo','Le bacche finiscono: costruisci campi 🌾 per avere cibo rinnovabile. Vicino alla riva puoi pescare.'],
+  ['Cibo','Nell\'Età della Pietra si raccolgono bacche, si cacciano i cervi 🦌 e si pesca dalla riva. I campi 🌾 arrivano con l\'Età del Bronzo.'],
+  ['Età','Seleziona il Centro città e premi ⏫: con 500 cibo passi all\'Età del Bronzo (60 secondi). Sblocca campi, fonderia, scuderia, torri, spadaccini, arcieri e carri da guerra, e le ricerche di bronzo.'],
   ['Acqua','Costruisci un Approdo ⚓ sulla riva: produce zattere (trasportano 5 unità) e canoe da guerra. Per salire: seleziona le unità e indica la zattera. Per scendere: seleziona la zattera e indica la riva, oppure premi «Sbarca».'],
   ['Mappe','Altipiano, Isole, Continentale, Fiumi, Prateria. Montagne e mare non si attraversano a piedi; i fiumi si passano ai guadi.'],
   ['Tasti','H centro città · . popolano inattivo · E esercito · P pausa · Esc annulla.'],
