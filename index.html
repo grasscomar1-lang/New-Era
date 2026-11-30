@@ -129,23 +129,36 @@ const NODI={
  albero:{nome:'Albero',ris:'legno',qta:100,tasso:0.65},
  cespuglio:{nome:'Cespuglio di bacche',ris:'cibo',qta:150,tasso:0.85},
  cava:{nome:'Cava di pietra',ris:'pietra',qta:350,tasso:0.55},
- miniera:{nome:"Giacimento d'oro",ris:'oro',qta:400,tasso:0.55}
+ miniera:{nome:"Giacimento d'oro",ris:'oro',qta:400,tasso:0.55},
+ pesce:{nome:'Banco di pesci',ris:'cibo',qta:200,tasso:0.7,acqua:true}
 };
 const UNITA={
  popolano:{nome:'Popolano',breve:'Popolano',ic:'🧑',hp:25,atk:3,range:0.75,cd:1.5,vel:1.7,vista:4,costo:{cibo:50},tempo:12,desc:'Raccoglie risorse e costruisce.'},
  guerriero:{nome:'Guerriero con clava',breve:'Guerriero',ic:'🦴',hp:50,atk:7,range:0.75,cd:1.4,vel:1.5,vista:5,costo:{cibo:60,legno:20},tempo:15,desc:'Fanteria da mischia robusta.'},
  cacciatore:{nome:'Lanciatore di giavellotti',breve:'Lanciatore',ic:'🎯',hp:30,atk:5,range:4,cd:1.8,vel:1.6,vista:6,costo:{cibo:35,legno:45},tempo:16,desc:'Colpisce a distanza, debole contro gli edifici.'},
- sciamano:{nome:'Sciamano',breve:'Sciamano',ic:'🔮',hp:25,atk:0,range:3.5,cd:1.6,cura:5,vel:1.3,vista:6,costo:{cibo:40,oro:60},tempo:20,desc:'Cura da solo le unità ferite vicine.'}
+ sciamano:{nome:'Sciamano',breve:'Sciamano',ic:'🔮',hp:25,atk:0,range:3.5,cd:1.6,cura:5,vel:1.3,vista:6,costo:{cibo:40,oro:60},tempo:20,desc:'Cura da solo le unità ferite vicine.'},
+ zattera:{nome:'Zattera',breve:'Zattera',ic:'🛶',hp:80,atk:0,range:0,cd:1,vel:2.2,vista:5,costo:{legno:80},tempo:20,naval:true,trasporto:5,desc:'Trasporta fino a 5 unità oltre il mare e i fiumi.'},
+ canoa:{nome:'Canoa da guerra',breve:'Canoa',ic:'🚣',hp:60,atk:5,range:4.5,cd:2,vel:2.4,vista:7,costo:{legno:70,oro:15},tempo:20,naval:true,desc:'Colpisce a distanza navi, unità ed edifici sulla riva.'}
 };
 const EDIFICI={
  centro:{nome:'Centro città',breve:'Centro',ic:'🏕️',size:3,hp:700,costo:{legno:275,pietra:100},tempo:90,pop:5,vista:8,produce:['popolano'],deposito:true,atk:4,range:5.5,cd:2,desc:'Addestra popolani, riceve le risorse e scaglia pietre.'},
  capanna:{nome:'Capanna',breve:'Capanna',ic:'🛖',size:2,hp:150,costo:{legno:30},tempo:15,pop:5,vista:3,desc:'+5 popolazione.'},
  campo:{nome:'Campo coltivato',breve:'Campo',ic:'🌾',size:2,hp:100,costo:{legno:60},tempo:15,vista:2,campo:300,desc:'Cibo rinnovabile: un popolano lo coltiva (300 cibo).'},
  deposito:{nome:'Deposito',breve:'Deposito',ic:'📦',size:2,hp:200,costo:{legno:75},tempo:20,vista:4,deposito:true,desc:'Punto di raccolta vicino a boschi e cave.'},
+ approdo:{nome:'Approdo',breve:'Approdo',ic:'⚓',size:2,hp:300,costo:{legno:100},tempo:30,vista:5,produce:['zattera','canoa'],deposito:true,costa:true,desc:'Va costruito sulla riva: zattere, canoe e raccolta del pesce.'},
  caserma:{nome:'Accampamento',breve:'Accamp.',ic:'⚔️',size:3,hp:400,costo:{legno:150},tempo:35,vista:4,produce:['guerriero','cacciatore'],desc:'Addestra guerrieri e lanciatori.'},
  santuario:{nome:'Santuario',breve:'Santuario',ic:'🗿',size:2,hp:300,costo:{legno:50,pietra:80},tempo:35,vista:4,produce:['sciamano'],desc:'Luogo sacro: qui nascono gli sciamani.'}
 };
-const ORDINE_COSTRUZIONI=['capanna','campo','deposito','caserma','santuario','centro'];
+const ORDINE_COSTRUZIONI=['capanna','campo','deposito','approdo','caserma','santuario','centro'];
+const T={ERBA:0,ACQUA:1,MONTE:2,GUADO:3,SABBIA:4,COLLINA:5};
+const PASSA_TERRA=[1,0,0,1,1,1],PASSA_ACQUA=[0,1,0,1,0,0],EDIFICABILE=[1,0,0,0,1,1];
+const MAPPE={
+ altipiano:{nome:'Altipiano',desc:'Catene di montagne e colline tra ampie pianure.'},
+ isole:{nome:'Isole',desc:'Ogni tribù ha la sua isola, altre isole libere sono sparse nel mare. Servono zattere per attaccare.'},
+ continentale:{nome:'Continentale',desc:'Un grande continente con fiumi, montagne e pianure, circondato dal mare; isolette negli angoli.'},
+ fiumi:{nome:'Fiumi',desc:'Pianura attraversata da tanti fiumi tortuosi, superabili ai guadi.'},
+ prateria:{nome:'Prateria',desc:'Pianura aperta senza ostacoli.'}
+};
 const PROSSIMA_ERA={nome:'Età del Bronzo',costo:{cibo:500,oro:200}};
 const POPOLI={
  steppe:{nome:'Cacciatori delle Steppe',bonus:'raccolgono il cibo il 20% più in fretta',racc:{cibo:1.2}},
@@ -193,11 +206,14 @@ function allocaPath(){NT=MW*MH;gS=new Float32Array(NT);from=new Int32Array(NT);s
 function nuovaPartita(cfg){
  ULTIMA_CFG=JSON.parse(JSON.stringify(cfg));
  const att=cfg.slots.filter(s=>s.tipo!=='chiuso'),n=att.length;
- const dim={piccola:64,media:88,grande:112};
- MW=MH=cfg.impost.mappa==='auto'?(n<=2?64:n<=4?88:112):dim[cfg.impost.mappa];
+ const dim={piccola:64,media:88,grande:112},chiaviM=Object.keys(MAPPE);
+ let tipoM=cfg.impost.tipo||'altipiano';if(!MAPPE[tipoM])tipoM=chiaviM[Math.random()*chiaviM.length|0];
+ let lato=cfg.impost.mappa==='auto'?(n<=2?64:n<=4?88:112):dim[cfg.impost.mappa];
+ if(tipoM==='isole'||tipoM==='continentale')lato=Math.round(lato*1.15);
+ MW=MH=lato;
  allocaPath();
  const rng=mulberry32((Math.random()*1e9)|0),chiavi=Object.keys(POPOLI),start=RISORSE_INIZIO[cfg.impost.risorse].r;
- G={t:0,seme:rng()*1000,ents:[],nextId:1,blocked:new Array(MW*MH).fill(null),rng,limitePop:+cfg.impost.pop,visib:cfg.impost.visib,
+ G={t:0,seme:rng()*1000,tipoMappa:tipoM,terra:new Uint8Array(MW*MH),comp:null,ents:[],nextId:1,blocked:new Array(MW*MH).fill(null),rng,limitePop:+cfg.impost.pop,visib:cfg.impost.visib,
   players:att.map(s=>{const col=COLORI[s.colore],ia=s.tipo==='ia',pop=s.popolo==='casuale'?chiavi[rng()*chiavi.length|0]:s.popolo;
    return{nome:ia?'Tribù '+col.f:'Tu',colore:col.c,rgb:hexRgb(col.c),tipo:ia?'ia':'umano',diff:s.diff,squadra:+s.squadra,popolo:pop,ris:{...start},vivo:true,
     ai:{timer:1+rng(),tOndata:DIFF[s.diff].primaOndata*(0.9+rng()*0.2),ondata:0,allarme:null}};}),
@@ -212,23 +228,24 @@ function nuovaPartita(cfg){
  contaPop();aggiornaVisibilita();ridimensiona();
  const b=G.players[0].base;centra(b[0],b[1]+1);
  chiaveAtt='';MSG.length=0;$('#mini').style.display='block';
- const P=popolo(0);msg('Il tuo popolo: '+P.nome+' — '+P.bonus);
+ const P=popolo(0);msg('Mappa: '+MAPPE[tipoM].nome+' · Il tuo popolo: '+P.nome+' — '+P.bonus);if(tipoM==='isole')msg('Costruisci un Approdo ⚓ sulla riva per avere zattere e canoe');
 }
 
 /* ---------------- entità ---------------- */
 function occupa(e,v){for(let y=e.ty;y<e.ty+e.size;y++)for(let x=e.tx;x<e.tx+e.size;x++)G.blocked[y*MW+x]=v;}
-function libero(tx,ty,s){for(let y=ty;y<ty+s;y++)for(let x=tx;x<tx+s;x++){if(x<0||y<0||x>=MW||y>=MH||G.blocked[y*MW+x])return false;}return true;}
-function creaNodo(tipo,tx,ty){if(!libero(tx,ty,1))return null;const d=NODI[tipo];const e={id:G.nextId++,k:'res',tipo,ris:d.ris,qta:d.qta,max:d.qta,tx,ty,size:1,owner:-1};G.ents.push(e);occupa(e,e);return e;}
+function libero(tx,ty,s,acqua){for(let y=ty;y<ty+s;y++)for(let x=tx;x<tx+s;x++){if(x<0||y<0||x>=MW||y>=MH)return false;const i=y*MW+x;if(G.blocked[i]||!(acqua?G.terra[i]===T.ACQUA:EDIFICABILE[G.terra[i]]))return false;}return true;}
+function creaNodo(tipo,tx,ty){const d=NODI[tipo];if(!libero(tx,ty,1,d.acqua))return null;const e={id:G.nextId++,k:'res',tipo,ris:d.ris,qta:d.qta,max:d.qta,tx,ty,size:1,owner:-1};G.ents.push(e);occupa(e,e);return e;}
 function creaEdificio(tipo,owner,tx,ty,completo){const d=EDIFICI[tipo];const e={id:G.nextId++,k:'bld',tipo,owner,tx,ty,size:d.size,maxHp:d.hp,hp:completo?d.hp:1,prog:completo?1:0,completo:false,coda:[],qt:0,cd:1,rally:null,attesa:false};G.ents.push(e);occupa(e,e);if(completo)completa(e);return e;}
 function completa(b){b.completo=true;const d=EDIFICI[b.tipo];if(d.campo){b.ris='cibo';b.qta=d.campo;b.max=d.campo;}}
 function creaUnita(tipo,owner,x,y){
  const d=UNITA[tipo],P=popolo(owner),hp=Math.round(d.hp*((P.hp||{})[tipo]||1));
- const e={id:G.nextId++,k:'unit',tipo,owner,x,y,hp,maxHp:hp,vel:d.vel*((P.vel||{})[tipo]||1),stato:'idle',path:null,bersaglio:null,deposito:null,risTipo:null,carico:0,caricoTipo:null,cd:0,repath:0,scan:Math.random()*0.4,face:1,moving:false,lavora:false,colpo:0,assalto:false,bersP:-1,curaT:null,segue:null,evita:0};
+ const e={id:G.nextId++,k:'unit',tipo,owner,x,y,hp,maxHp:hp,vel:d.vel*((P.vel||{})[tipo]||1),naval:!!d.naval,bordo:d.trasporto?[]:null,ignoraId:0,ignoraT:0,aBordo:null,dest:null,stato:'idle',path:null,bersaglio:null,deposito:null,risTipo:null,carico:0,caricoTipo:null,cd:0,repath:0,scan:Math.random()*0.4,face:1,moving:false,lavora:false,colpo:0,assalto:false,bersP:-1,curaT:null,segue:null,evita:0};
  G.ents.push(e);return e;
 }
 function muori(e){
  if(e.dead)return;e.dead=true;
  if(e.k!=='unit')occupa(e,null);
+ if(e.bordo&&e.bordo.length){if(e.owner===0)msg('🛶 Una zattera è affondata con '+e.bordo.length+' unità');e.bordo.length=0;}
  if(e.k==='bld'){
   G.fx.push({k:'crollo',x:e.tx+e.size/2,y:e.ty+e.size/2,t:0});
   if(e.owner===0)msg(EDIFICI[e.tipo].campo&&e.qta<=0?'🌾 Un campo si è esaurito':EDIFICI[e.tipo].nome+' distrutto!');
@@ -236,19 +253,27 @@ function muori(e){
 }
 function contaPop(){
  const N=G.players.length,p=new Array(N).fill(0),m=new Array(N).fill(0);
- for(const e of G.ents){if(e.dead||e.owner<0)continue;if(e.k==='unit')p[e.owner]++;else if(e.completo&&EDIFICI[e.tipo].pop)m[e.owner]+=EDIFICI[e.tipo].pop;}
+ for(const e of G.ents){if(e.dead||e.owner<0)continue;if(e.k==='unit')p[e.owner]+=1+(e.bordo?e.bordo.length:0);else if(e.completo&&EDIFICI[e.tipo].pop)m[e.owner]+=EDIFICI[e.tipo].pop;}
  G.pop=p;G.popMax=m.map(v=>Math.min(G.limitePop,v));
 }
 function puoPagare(o,c){const r=G.players[o].ris;for(const k in c)if(r[k]<c[k])return false;return true;}
 function paga(o,c){const r=G.players[o].ris;for(const k in c)r[k]-=c[k];}
 function rimborsa(o,c){const r=G.players[o].ris;for(const k in c)r[k]+=c[k];}
-function spingiFuori(b){for(const u of G.ents)if(u.k==='unit'&&!u.dead&&u.x>=b.tx&&u.x<b.tx+b.size&&u.y>=b.ty&&u.y<b.ty+b.size){const f=liberoAttorno(b,u.x,u.y);if(f){u.x=f[0]+.5;u.y=f[1]+.5;u.path=null;}}}
+function spingiFuori(b){for(const u of G.ents)if(u.k==='unit'&&!u.dead&&u.x>=b.tx&&u.x<b.tx+b.size&&u.y>=b.ty&&u.y<b.ty+b.size){const f=liberoAttorno(b,u.x,u.y,u.naval);if(f){u.x=f[0]+.5;u.y=f[1]+.5;u.path=null;}}}
 
 /* ---------------- mappa ---------------- */
 function generaMappa(){
- const R=G.rng,N=G.players.length,raggio=MW/2-11,off=R()*TAU;
+ const R=G.rng,N=G.players.length,tipo=G.tipoMappa;
+ const raggio=tipo==='isole'?MW/2-14:tipo==='continentale'?MW*0.44-14:MW/2-11,off=R()*TAU;
  const ordine=[...G.players.keys()].sort((a,b)=>(G.players[a].squadra||10+a)-(G.players[b].squadra||10+b));
  ordine.forEach((p,k)=>{const a=off+k/N*TAU,P=G.players[p];P.base=[MW/2+Math.cos(a)*raggio,MH/2+Math.sin(a)*raggio];P.dir=a+Math.PI;});
+ generaTerreno(tipo);
+ for(const P of G.players){const[bx,by]=P.base;
+  for(let y=Math.floor(by-10);y<=by+10;y++)for(let x=Math.floor(bx-10);x<=bx+10;x++){
+   if(x<0||y<0||x>=MW||y>=MH)continue;const d=Math.hypot(x+.5-bx,y+.5-by),i=y*MW+x;
+   if(d<6.5||(d<9.6&&!EDIFICABILE[G.terra[i]]))G.terra[i]=T.ERBA;}}
+ if(tipo!=='isole')collega();
+ calcolaComp();
  G.players.forEach((P,p)=>creaEdificio('centro',p,Math.floor(P.base[0]-1.5),Math.floor(P.base[1]-1.5),true));
  G.players.forEach((P,p)=>{
   const[bx,by]=P.base,F=[Math.cos(P.dir),Math.sin(P.dir)],S=[-F[1],F[0]];
@@ -263,28 +288,135 @@ function generaMappa(){
  const basi=G.players.map(P=>P.base);
  const lontano=(x,y,d)=>basi.every(([cx,cy])=>Math.hypot(x-cx,y-cy)>d);
  const area=MW*MH/4096;
- for(let i=0;i<Math.round(30*area);i++){
-  let x=R()*MW|0,y=R()*MH|0;if(!lontano(x,y,11))continue;
+ for(let i=0;i<Math.round((tipo==='isole'?70:30)*area);i++){
+  let x=R()*MW|0,y=R()*MH|0;if(!lontano(x,y,11)||!EDIFICABILE[G.terra[y*MW+x]])continue;
   const n=10+(R()*20|0);
   for(let j=0;j<n;j++){x+=Math.round(R()*2-1);y+=Math.round(R()*2-1);if(x>=0&&y>=0&&x<MW&&y<MH&&lontano(x,y,10.5))creaNodo('albero',x,y);}
  }
- const gruppo=(tipo,celle)=>{for(let k=0;k<60;k++){const x=6+(R()*(MW-12)|0),y=6+(R()*(MH-12)|0);if(!lontano(x,y,14))continue;if(!celle.every(([a,b])=>libero(x+a,y+b,1)))continue;celle.forEach(([a,b])=>creaNodo(tipo,x+a,y+b));return;}};
+ const gruppo=(tipo,celle)=>{for(let k=0;k<200;k++){const x=6+(R()*(MW-12)|0),y=6+(R()*(MH-12)|0);if(!lontano(x,y,14))continue;if(!celle.every(([a,b])=>libero(x+a,y+b,1)))continue;celle.forEach(([a,b])=>creaNodo(tipo,x+a,y+b));return;}};
  for(let i=0;i<Math.round(3*area+N);i++)gruppo('cava',[[0,0],[1,0],[0,1]]);
  for(let i=0;i<Math.round(3*area+N);i++)gruppo('miniera',[[0,0],[1,0],[0,1]]);
  for(let i=0;i<Math.round(4*area+N);i++)gruppo('cespuglio',[[0,0],[1,0],[0,1],[1,1]]);
+ if(G.isole)G.isole.slice(N).forEach((I,k)=>{
+  const cx=Math.floor(I.x),cy=Math.floor(I.y),t=k%2?'cava':'miniera';
+  for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]])creaNodo(t,cx+a,cy+b);
+  for(let j=0;j<14;j++){const a=R()*TAU,r=2.5+R()*(I.r-3);creaNodo('albero',Math.floor(I.x+Math.cos(a)*r),Math.floor(I.y+Math.sin(a)*r));}
+ });
+ pesci();
+}
+function pennello(x,y,r,t,soloAcqua){
+ const k=Math.ceil(r);
+ for(let dy=-k;dy<=k;dy++)for(let dx=-k;dx<=k;dx++){const tx=Math.floor(x+dx),ty=Math.floor(y+dy);if(tx<0||ty<0||tx>=MW||ty>=MH||dx*dx+dy*dy>r*r)continue;const i=ty*MW+tx;if(soloAcqua&&G.terra[i]!==T.ACQUA)continue;G.terra[i]=t;}
+}
+function fiume(x,y,dir,maxLen,guadi){
+ const R=G.rng,base=dir;let d=dir;
+ for(let passi=1;passi<=maxLen;passi++){
+  d+=(R()-0.5)*0.7;d=base+clamp(d-base,-1.1,1.1);
+  x+=Math.cos(d);y+=Math.sin(d);
+  if(x<-3||y<-3||x>MW+2||y>MH+2)break;
+  pennello(x,y,1.3,T.ACQUA);
+  if(passi%15===8)guadi.push([x,y]);
+ }
+}
+function generaTerreno(tipo){
+ const Tm=G.terra,R=G.rng,nz=(x,y,s,o)=>vnoise(x+o,y+o*1.3,s),guadi=[];
+ if(tipo==='altipiano'){
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+   const r=1-Math.abs(nz(x,y,11,100)*2-1),h=nz(x,y,7,300);
+   Tm[y*MW+x]=(r>0.88&&h>0.3)||h>0.8?T.MONTE:(r>0.72||h>0.64)?T.COLLINA:T.ERBA;
+  }
+  for(let k=0;k<Math.round(MW/32);k++){const x=8+R()*(MW-16),y=8+R()*(MH-16);pennello(x,y,2+R()*1.5,T.ACQUA);}
+ }else if(tipo==='isole'){
+  Tm.fill(T.ACQUA);
+  const isole=G.players.map(P=>({x:P.base[0],y:P.base[1],r:12.5}));
+  const quante=G.players.length+Math.round(MW*MH/900);
+  for(let k=0;k<600&&isole.length<quante;k++){const r=4.5+R()*4,x=r+3+R()*(MW-2*r-6),y=r+3+R()*(MH-2*r-6);if(isole.every(I=>Math.hypot(I.x-x,I.y-y)>I.r+r+4))isole.push({x,y,r});}
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+   let best=9;for(const I of isole){const d=Math.hypot(x+.5-I.x,y+.5-I.y)/(I.r*(0.82+0.3*nz(x,y,4,I.x)));if(d<best)best=d;}
+   Tm[y*MW+x]=best<0.84?(nz(x,y,6,50)>0.74?T.COLLINA:T.ERBA):best<1?T.SABBIA:T.ACQUA;
+  }
+  G.isole=isole;
+ }else if(tipo==='continentale'){
+  const c=MW/2,rad=MW*0.44;
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+   const d=Math.hypot(x+.5-c,y+.5-c)/rad+(nz(x,y,8,70)-0.5)*0.35,i=y*MW+x;
+   if(d>=1)Tm[i]=T.ACQUA;else if(d>0.94)Tm[i]=T.SABBIA;
+   else{const r=1-Math.abs(nz(x,y,10,200)*2-1),h=nz(x,y,6,400);Tm[i]=(r>0.91&&h>0.38)||h>0.86?T.MONTE:(r>0.8||h>0.72)?T.COLLINA:T.ERBA;}
+  }
+  for(const[cx,cy]of[[7,7],[MW-7,7],[7,MH-7],[MW-7,MH-7]]){
+   const r=3.5+R()*1.5;
+   for(let dy=-6;dy<=6;dy++)for(let dx=-6;dx<=6;dx++){const x=Math.floor(cx+dx),y=Math.floor(cy+dy);if(x<0||y<0||x>=MW||y>=MH)continue;const d=Math.hypot(dx,dy)/(r*(0.85+0.3*nz(x,y,3,9)));if(d<0.75)Tm[y*MW+x]=T.ERBA;else if(d<1)Tm[y*MW+x]=T.SABBIA;}
+  }
+  const nf=2+(MW>90?1:0)+(R()<0.5?1:0);
+  for(let k=0;k<nf;k++){const a=R()*TAU;fiume(c+Math.cos(a)*rad*0.12,c+Math.sin(a)*rad*0.12,a,Math.round(rad*1.3),guadi);}
+ }else if(tipo==='fiumi'){
+  Tm.fill(T.ERBA);
+  const nf=4+Math.round(MW/32);
+  for(let k=0;k<nf;k++){
+   const lato=R()*4|0,t=0.1+R()*0.8;let x,y;
+   if(lato===0){x=t*MW;y=-1;}else if(lato===1){x=MW;y=t*MH;}else if(lato===2){x=t*MW;y=MH;}else{x=-1;y=t*MH;}
+   const tx=MW*(0.25+R()*0.5),ty=MH*(0.25+R()*0.5);
+   fiume(x,y,Math.atan2(ty-y,tx-x),Math.round(MW*1.6),guadi);
+  }
+ }else Tm.fill(T.ERBA);
+ for(const[x,y]of guadi)pennello(x,y,2,T.GUADO,true);
+}
+function calcolaComp(){
+ const C=new Int32Array(MW*MH),st=[];let n=0;
+ for(let i=0;i<MW*MH;i++){
+  if(C[i]||!PASSA_TERRA[G.terra[i]])continue;n++;C[i]=n;st.push(i);
+  while(st.length){const c=st.pop(),cx=c%MW,cy=c/MW|0;
+   for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=MW||y>=MH)continue;const j=y*MW+x;if(!C[j]&&PASSA_TERRA[G.terra[j]]){C[j]=n;st.push(j);}}}
+ }
+ G.comp=C;
+}
+function compOf(x,y){return G.comp[clamp(y|0,0,MH-1)*MW+clamp(x|0,0,MW-1)];}
+function compE(e){return e.k==='unit'?compOf(e.x,e.y):compOf(e.tx,e.ty);}
+function collega(){
+ calcolaComp();
+ const B=G.players.map(P=>P.base);
+ for(let p=1;p<B.length;p++){
+  if(compOf(B[p][0],B[p][1])===compOf(B[0][0],B[0][1]))continue;
+  const[ax,ay]=B[p],[bx,by]=B[0],L=Math.hypot(bx-ax,by-ay);
+  for(let s=0;s<=L;s+=0.5){const x=ax+(bx-ax)*s/L,y=ay+(by-ay)*s/L;
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(dx*dx+dy*dy>4.5)continue;const tx=Math.floor(x+dx),ty=Math.floor(y+dy);if(tx<0||ty<0||tx>=MW||ty>=MH)continue;const i=ty*MW+tx;if(G.terra[i]===T.ACQUA)G.terra[i]=T.GUADO;else if(G.terra[i]===T.MONTE)G.terra[i]=T.COLLINA;}}
+  calcolaComp();
+ }
+}
+function pesci(){
+ const terra=i=>EDIFICABILE[G.terra[i]],C=[];
+ for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const i=y*MW+x;if(G.terra[i]!==T.ACQUA||G.blocked[i])continue;if(terra(i-1)||terra(i+1)||terra(i-MW)||terra(i+MW))C.push([x,y]);}
+ if(!C.length)return;
+ const lontani=(x,y)=>!G.ents.some(e=>e.tipo==='pesce'&&Math.abs(e.tx-x)<3&&Math.abs(e.ty-y)<3);
+ for(const P of G.players){
+  const[bx,by]=P.base,dd=([x,y])=>Math.hypot(x-bx,y-by);
+  const vic=C.filter(q=>dd(q)>5&&dd(q)<16).sort((a,b)=>dd(a)-dd(b));let k=0;
+  for(const[x,y]of vic){if(k>=4)break;if(lontani(x,y)&&creaNodo('pesce',x,y))k++;}
+ }
+ const n=Math.round(C.length/30);for(let k=0;k<n;k++){const[x,y]=C[G.rng()*C.length|0];if(lontani(x,y))creaNodo('pesce',x,y);}
 }
 function creaSuolo(){
  const K=8,c=document.createElement('canvas');c.width=MW*K;c.height=MH*K;const x=c.getContext('2d');
- const img=x.createImageData(c.width,c.height),d=img.data;
+ const img=x.createImageData(c.width,c.height),d=img.data,Tm=G.terra;
+ const riva=new Uint8Array(MW*MH);
+ for(let i=0;i<MW*MH;i++){if(Tm[i]!==T.ACQUA)continue;const tx=i%MW,ty=i/MW|0;let n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const xx=tx+dx,yy=ty+dy;if(xx>=0&&yy>=0&&xx<MW&&yy<MH&&Tm[yy*MW+xx]!==T.ACQUA)n++;}riva[i]=Math.min(n,8);}
  for(let py=0;py<c.height;py++)for(let px=0;px<c.width;px++){
-  const tx=px/K,ty=py/K,n=vnoise(tx,ty,7)*0.65+vnoise(tx,ty,2.3)*0.35;
-  const i=(py*c.width+px)*4;
-  d[i]=58+n*30;d[i+1]=88+n*34;d[i+2]=38+n*12;d[i+3]=255;
+  const tx=px/K,ty=py/K,ti=(py/K|0)*MW+(px/K|0),n=vnoise(tx,ty,7)*0.65+vnoise(tx,ty,2.3)*0.35,i=(py*c.width+px)*4;let r,g,b;
+  switch(Tm[ti]){
+   case T.ACQUA:{const k=riva[ti]/8;r=30+n*14+k*34;g=78+n*18+k*46;b=132+n*22+k*22;break;}
+   case T.GUADO:r=104+n*20;g=152+n*14;b=152+n*10;break;
+   case T.MONTE:r=100+n*40;g=94+n*34;b=86+n*30;break;
+   case T.SABBIA:r=200+n*18;g=184+n*16;b=128+n*12;break;
+   case T.COLLINA:r=86+n*28;g=94+n*26;b=44+n*12;break;
+   default:r=58+n*30;g=88+n*34;b=38+n*12;
+  }
+  d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255;
  }
  x.putImageData(img,0,0);
  const R=mulberry32(5);
- for(let i=0;i<MW*MH/16;i++){x.fillStyle=`rgba(115,88,48,${0.07+R()*0.12})`;ell(x,R()*c.width,R()*c.height,2+R()*8,1.5+R()*5);}
+ for(let i=0;i<MW*MH/16;i++){const px=R()*c.width,py=R()*c.height,t=Tm[(py/K|0)*MW+(px/K|0)];if(t!==T.ERBA&&t!==T.COLLINA)continue;x.fillStyle=`rgba(115,88,48,${0.07+R()*0.12})`;ell(x,px,py,2+R()*8,1.5+R()*5);}
  for(const P of G.players){x.fillStyle='rgba(125,95,55,.4)';ell(x,P.base[0]*K,P.base[1]*K+2,K*4.8,K*3.8);}
+ try{const c2=document.createElement('canvas');c2.width=c.width;c2.height=c.height;const x2=c2.getContext('2d');x2.filter='blur(2px)';if(x2.filter==='blur(2px)'){x2.drawImage(c,0,0);x.globalAlpha=0.75;x.drawImage(c2,0,0);x.globalAlpha=1;}}catch(_){}
  return c;
 }
 const DECO=[];
@@ -300,7 +432,7 @@ function creaDeco(){
 
 /* ---------------- pathfinding A* ---------------- */
 const DIRS=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[1,-1,1.414],[-1,1,1.414],[-1,-1,1.414]];
-function bloccato(x,y){return x<0||y<0||x>=MW||y>=MH||G.blocked[y*MW+x]!==null;}
+function bloccato(x,y,nav){if(x<0||y<0||x>=MW||y>=MH)return true;const i=y*MW+x;return G.blocked[i]!==null||!(nav?PASSA_ACQUA:PASSA_TERRA)[G.terra[i]];}
 class Heap{
  constructor(){this.i=[];this.f=[];}
  get size(){return this.i.length;}
@@ -309,8 +441,8 @@ class Heap{
   if(len>0){let n=0;for(;;){const l=2*n+1,r=l+1;let m=n,mf=lf;if(l<len&&F[l]<mf){m=l;mf=F[l];}if(r<len&&F[r]<mf){m=r;}if(m===n)break;I[n]=I[m];F[n]=F[m];n=m;}I[n]=li;F[n]=lf;}
   return top;}
 }
-function percorso(sx,sy,goal,hx,hy,maxIt){
- maxIt=maxIt||6000;stampN++;
+function percorso(sx,sy,goal,hx,hy,maxIt,nav){
+ maxIt=maxIt||9000;stampN++;
  sx=clamp(sx|0,0,MW-1);sy=clamp(sy|0,0,MH-1);
  const H=(x,y)=>{const dx=Math.abs(x+.5-hx),dy=Math.abs(y+.5-hy);return Math.max(dx,dy)+0.414*Math.min(dx,dy);};
  const s=sy*MW+sx;gS[s]=0;from[s]=-1;seenS[s]=stampN;
@@ -322,8 +454,8 @@ function percorso(sx,sy,goal,hx,hy,maxIt){
   if(goal(cx,cy)){const p=ricostruisci(c);p.ok=true;return p;}
   const hc=H(cx,cy);if(hc<bestH){bestH=hc;best=c;}
   for(const[dx,dy,k]of DIRS){
-   const nx=cx+dx,ny=cy+dy;if(bloccato(nx,ny))continue;
-   if(dx&&dy&&(bloccato(nx,cy)||bloccato(cx,ny)))continue;
+   const nx=cx+dx,ny=cy+dy;if(bloccato(nx,ny,nav))continue;
+   if(dx&&dy&&(bloccato(nx,cy,nav)||bloccato(cx,ny,nav)))continue;
    const n=ny*MW+nx;if(closedS[n]===stampN)continue;
    const ng=gS[c]+k;
    if(seenS[n]!==stampN||ng<gS[n]){seenS[n]=stampN;gS[n]=ng;from[n]=c;heap.push(n,ng+H(nx,ny));}
@@ -332,16 +464,16 @@ function percorso(sx,sy,goal,hx,hy,maxIt){
  const p=ricostruisci(best);p.ok=false;return p;
 }
 function ricostruisci(c){const p=[];while(c!==-1){p.push([c%MW+.5,((c/MW)|0)+.5]);c=from[c];}p.reverse();if(p.length>1)p.shift();return p;}
-function liberoVicino(tx,ty){
+function liberoVicino(tx,ty,nav){
  for(let r=0;r<10;r++){let best=null,bd=1e9;
-  for(let y=ty-r;y<=ty+r;y++)for(let x=tx-r;x<=tx+r;x++){if(Math.max(Math.abs(x-tx),Math.abs(y-ty))!==r||bloccato(x,y))continue;const d=(x-tx)**2+(y-ty)**2;if(d<bd){bd=d;best=[x,y];}}
+  for(let y=ty-r;y<=ty+r;y++)for(let x=tx-r;x<=tx+r;x++){if(Math.max(Math.abs(x-tx),Math.abs(y-ty))!==r||bloccato(x,y,nav))continue;const d=(x-tx)**2+(y-ty)**2;if(d<bd){bd=d;best=[x,y];}}
   if(best)return best;}
  return null;
 }
-function liberoAttorno(b,px,py){
+function liberoAttorno(b,px,py,nav){
  for(let r=0;r<8;r++){let best=null,bd=1e9;
   const x0=b.tx-1-r,y0=b.ty-1-r,x1=b.tx+b.size+r,y1=b.ty+b.size+r;
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(x>x0&&x<x1&&y>y0&&y<y1)continue;if(bloccato(x,y))continue;const d=(x+.5-px)**2+(y+.5-py)**2;if(d<bd){bd=d;best=[x,y];}}
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(x>x0&&x<x1&&y>y0&&y<y1)continue;if(bloccato(x,y,nav))continue;const d=(x+.5-px)**2+(y+.5-py)**2;if(d<bd){bd=d;best=[x,y];}}
   if(best)return best;}
  return null;
 }
@@ -350,8 +482,8 @@ function liberoAttorno(b,px,py){
 function muoviA(u,x,y){
  x=clamp(x,0.5,MW-0.5);y=clamp(y,0.5,MH-0.5);
  let tx=x|0,ty=y|0;
- if(bloccato(tx,ty)){const f=liberoVicino(tx,ty);if(!f)return;tx=f[0];ty=f[1];x=tx+.5;y=ty+.5;}
- const p=percorso(u.x,u.y,(a,b)=>a===tx&&b===ty,tx+.5,ty+.5);
+ if(bloccato(tx,ty,u.naval)){const f=liberoVicino(tx,ty,u.naval);if(!f)return;tx=f[0];ty=f[1];x=tx+.5;y=ty+.5;}
+ const p=percorso(u.x,u.y,(a,b)=>a===tx&&b===ty,tx+.5,ty+.5,0,u.naval);
  if(p.ok&&p.length)p[p.length-1]=[x,y];
  u.path=p;u.stato='move';u.bersaglio=null;u.curaT=null;u.segue=null;
 }
@@ -362,6 +494,32 @@ function ordinaMuovi(units,x,y){
 function ordinaRaccogli(u,r){u.stato='gather';u.bersaglio=r;u.risTipo=r.ris;u.path=null;u.deposito=null;u.evita=0;}
 function ordinaCostruisci(u,b){u.stato='build';u.bersaglio=b;u.path=null;}
 function ordinaAttacca(u,t){u.stato='attack';u.bersaglio=t;u.path=null;}
+function ordinaImbarca(u,z){u.stato='imbarca';u.bersaglio=z;u.path=null;}
+function terraVicina(x,y){for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(!bloccato(x+dx,y+dy,false))return true;return false;}
+function costaVicina(x,y){
+ x=x|0;y=y|0;
+ for(let r=0;r<25;r++){let best=null,bd=1e9;
+  for(let yy=y-r;yy<=y+r;yy++)for(let xx=x-r;xx<=x+r;xx++){if(Math.max(Math.abs(xx-x),Math.abs(yy-y))!==r||bloccato(xx,yy,true)||!terraVicina(xx,yy))continue;const d=(xx-x)**2+(yy-y)**2;if(d<bd){bd=d;best=[xx,yy];}}
+  if(best)return best;}
+ return null;
+}
+function ordinaSbarca(z,x,y){
+ const c=costaVicina(x,y);if(!c){if(z.owner===0)msg('Nessuna riva raggiungibile lì vicino');return;}
+ z.stato='sbarca';z.dest=[x,y];z.bersaglio=null;z.path=percorso(z.x,z.y,(a,b)=>a===c[0]&&b===c[1],c[0]+.5,c[1]+.5,14000,true);
+}
+function terraLibera(x,y){let best=null,bd=9;for(let yy=(y|0)-2;yy<=(y|0)+2;yy++)for(let xx=(x|0)-2;xx<=(x|0)+2;xx++){if(bloccato(xx,yy,false))continue;const d=(xx+.5-x)**2+(yy+.5-y)**2;if(d<bd){bd=d;best=[xx,yy];}}return best;}
+function sbarcaQui(z){
+ const scesi=[];
+ while(z.bordo.length){const f=terraLibera(z.x,z.y);if(!f)break;const u=z.bordo.shift();u.x=f[0]+.5+(G.rng()-.5)*.3;u.y=f[1]+.5+(G.rng()-.5)*.3;u.aBordo=null;ferma(u);G.ents.push(u);scesi.push(u);}
+ if(z.bordo.length&&z.owner===0)msg('Avvicina la zattera alla riva per sbarcare');
+ chiaveAtt='';return scesi;
+}
+function puoColpire(a,t){
+ if(a.ignoraId===t.id&&G.t<a.ignoraT)return false;
+ const ranged=UNITA[a.tipo].range>1.5;
+ if(!a.naval){if(t.naval)return ranged;if(!ranged&&compE(t)!==compE(a))return false;}
+ return true;
+}
 function ferma(u){u.stato='idle';u.path=null;u.bersaglio=null;u.curaT=null;u.segue=null;}
 
 /* ---------------- movimento ---------------- */
@@ -376,7 +534,7 @@ function segui(u,dt){
  }
  u.moving=true;return u.path.length>0;
 }
-function pathVerso(u,e,reach){const r=rettangolo(e);return percorso(u.x,u.y,(a,b)=>distRect(a+.5,b+.5,r)<=reach,(r.x0+r.x1)/2,(r.y0+r.y1)/2);}
+function pathVerso(u,e,reach){const r=rettangolo(e);return percorso(u.x,u.y,(a,b)=>distRect(a+.5,b+.5,r)<=reach,(r.x0+r.x1)/2,(r.y0+r.y1)/2,0,u.naval);}
 // 1 = a portata, 0 = in cammino, -1 = irraggiungibile
 function avvicina(u,e,reach,dt){
  const r=rettangolo(e);
@@ -391,12 +549,12 @@ function separa(){
  us.sort((a,b)=>a.x-b.x);
  for(let i=0;i<us.length;i++){const a=us[i];
   for(let j=i+1;j<us.length;j++){const b=us[j];
-   const dx=b.x-a.x;if(dx>0.45)break;const dy=b.y-a.y;if(Math.abs(dy)>0.45)continue;
+   const dx=b.x-a.x;if(dx>0.45)break;const dy=b.y-a.y;if(Math.abs(dy)>0.45||a.naval!==b.naval)continue;
    const d=Math.hypot(dx,dy);
    if(d<0.42){let nx,ny;if(d<1e-4){nx=(G.rng()-.5)*0.05;ny=(G.rng()-.5)*0.05;}else{const p=(0.42-d)*0.4;nx=dx/d*p;ny=dy/d*p;}sposta(a,-nx,-ny);sposta(b,nx,ny);}
   }}
 }
-function sposta(u,dx,dy){const nx=u.x+dx,ny=u.y+dy;if(!bloccato(nx|0,ny|0)){u.x=nx;u.y=ny;}}
+function sposta(u,dx,dy){const nx=u.x+dx,ny=u.y+dy;if(!bloccato(nx|0,ny|0,u.naval)){u.x=nx;u.y=ny;}}
 
 /* ---------------- ricerche ---------------- */
 function campoLibero(e,u){for(const v of G.ents)if(v!==u&&v.k==='unit'&&!v.dead&&v.bersaglio===e&&(v.stato==='gather'||v.stato==='return'))return false;return true;}
@@ -416,18 +574,19 @@ function cercaDeposito(u){
  for(const e of G.ents){if(e.k!=='bld'||e.dead||e.owner!==u.owner||!e.completo||!EDIFICI[e.tipo].deposito)continue;const d=distRect(u.x,u.y,rettangolo(e));if(d<bd){bd=d;best=e;}}
  return best;
 }
-function nemicoVicino(owner,x,y,r,soloUnita){
+function nemicoVicino(owner,x,y,r,soloUnita,att){
  let bu=null,du=r*r,bb=null,db=r*r;
  for(const e of G.ents){
   if(e.dead||e.owner<0||!nemici(owner,e.owner))continue;
+  if(att&&!puoColpire(att,e))continue;
   if(e.k==='unit'){const d=(e.x-x)**2+(e.y-y)**2;if(d<du){du=d;bu=e;}}
   else if(!soloUnita){const d=distRect(x,y,rettangolo(e))**2;if(d<db){db=d;bb=e;}}
  }
  return bu||bb;
 }
-function edificioNemicoVicino(owner,x,y,solo){
+function edificioNemicoVicino(owner,x,y,solo,comp){
  let best=null,bd=1e9;
- for(const e of G.ents){if(e.k!=='bld'||e.dead||!nemici(owner,e.owner)||(solo>=0&&e.owner!==solo))continue;const d=distRect(x,y,rettangolo(e));if(d<bd){bd=d;best=e;}}
+ for(const e of G.ents){if(e.k!=='bld'||e.dead||!nemici(owner,e.owner)||(solo>=0&&e.owner!==solo)||(comp&&compOf(e.tx,e.ty)!==comp))continue;const d=distRect(x,y,rettangolo(e));if(d<bd){bd=d;best=e;}}
  return best;
 }
 function feritoVicino(u,r){
@@ -443,15 +602,27 @@ function aggiornaUnita(u,dt){
  switch(u.stato){
   case 'idle':
    if(u.tipo==='sciamano')curaAuto(u,dt);
-   else if(u.tipo!=='popolano'&&u.scan<=0){
+   else if(d.atk>0&&u.tipo!=='popolano'&&u.scan<=0){
     u.scan=0.4;
-    let t=nemicoVicino(u.owner,u.x,u.y,d.vista);
-    if(!t&&u.assalto){
+    let t=nemicoVicino(u.owner,u.x,u.y,d.vista,false,u);
+    if(!t&&u.assalto&&!u.naval){
      if(u.bersP>=0&&!G.players[u.bersP].vivo)u.bersP=-1;
-     t=edificioNemicoVicino(u.owner,u.x,u.y,u.bersP)||edificioNemicoVicino(u.owner,u.x,u.y,-1)||nemicoVicino(u.owner,u.x,u.y,999);
+     const cp=compE(u);
+     t=edificioNemicoVicino(u.owner,u.x,u.y,u.bersP,cp)||edificioNemicoVicino(u.owner,u.x,u.y,-1,cp);
+     if(!t)u.assalto=false;
     }
     if(t)ordinaAttacca(u,t);
    }
+   break;
+  case 'imbarca':{
+   const z=u.bersaglio;if(!z||z.dead||!z.bordo){ferma(u);break;}
+   if(z.bordo.length>=UNITA[z.tipo].trasporto){if(u.owner===0)msg('La zattera è piena');ferma(u);break;}
+   const a=avvicina(u,z,1.6,dt);
+   if(a===-1){if(u.owner===0)msg('La zattera deve stare vicino alla riva');ferma(u);break;}
+   if(a===1){z.bordo.push(u);u.aBordo=z;u.path=null;u.stato='idle';chiaveAtt='';}
+   break;}
+  case 'sbarca':
+   if(!segui(u,dt)){const sc=sbarcaQui(u);if(u.owner===0&&sc.length&&u.dest)ordinaMuovi(sc,u.dest[0],u.dest[1]);u.stato='idle';u.path=null;}
    break;
   case 'move':if(!segui(u,dt)){u.stato='idle';u.path=null;}break;
   case 'gather':statoRaccolta(u,dt);break;
@@ -469,7 +640,7 @@ function statoRaccolta(u,dt){
  if(a===-1){u.evita=r.id;u.bersaglio=cercaNodo(u,u.risTipo);u.path=null;if(!u.bersaglio)u.stato=u.carico>0?'return':'idle';return;}
  if(a===1){
   u.lavora=true;u.caricoTipo=r.ris;
-  const tasso=(r.k==='res'?NODI[r.tipo].tasso:0.5)*tassoR(u.owner,r.ris);
+  const tasso=(r.k==='res'?NODI[r.tipo].tasso:0.6)*tassoR(u.owner,r.ris);
   const q=Math.min(tasso*dt,r.qta,CARICO-u.carico);
   u.carico+=q;r.qta-=q;
   if(r.qta<=1e-3)muori(r);
@@ -510,7 +681,7 @@ function statoAttacco(u,dt){
  if(!t||t.dead||!nemici(u.owner,t.owner)){u.bersaglio=null;u.stato='idle';u.scan=0;return;}
  if(t.k==='unit'&&u.owner===0&&!G.visible[(t.y|0)*MW+(t.x|0)]&&distRect(u.x,u.y,rettangolo(t))>d.vista){ferma(u);return;}
  const a=avvicina(u,t,Math.max(d.range,0.75),dt);
- if(a===-1){ferma(u);return;}
+ if(a===-1){u.ignoraId=t.id;u.ignoraT=G.t+6;ferma(u);return;}
  if(a===1&&u.cd<=0){u.cd=d.cd;u.colpo=0.2;colpisci(u,t,d.atk,d.range>1.5);}
 }
 function curaAuto(u,dt){
@@ -555,7 +726,7 @@ function aggiornaEdificio(b,dt){
 }
 function generaUnita(b,tipo){
  const tgt=b.rally?[b.rally.x,b.rally.y]:[MW/2,MH/2];
- const f=liberoAttorno(b,tgt[0],tgt[1]);if(!f){b.coda.unshift(tipo);return;}
+ const f=liberoAttorno(b,tgt[0],tgt[1],!!UNITA[tipo].naval);if(!f){b.coda.unshift(tipo);return;}
  const u=creaUnita(tipo,b.owner,f[0]+.5,f[1]+.5);G.pop[b.owner]++;
  if(b.rally){if(b.rally.res&&!b.rally.res.dead&&tipo==='popolano')ordinaRaccogli(u,b.rally.res);else muoviA(u,b.rally.x,b.rally.y);}
 }
@@ -568,9 +739,11 @@ function addestra(b,tipo,silenzioso){
  paga(o,c);b.coda.push(tipo);chiaveAtt='';return true;
 }
 function annullaCoda(b,i){const t=b.coda[i];if(!t)return;rimborsa(b.owner,costoU(b.owner,t));b.coda.splice(i,1);if(i===0)b.qt=0;chiaveAtt='';}
+function acquaAttorno(tx,ty,s){let n=0;for(let y=ty-1;y<=ty+s;y++)for(let x=tx-1;x<=tx+s;x++){if(x>=tx&&x<tx+s&&y>=ty&&y<ty+s)continue;if(x>=0&&y>=0&&x<MW&&y<MH&&G.terra[y*MW+x]===T.ACQUA)n++;}return n;}
 function puoPiazzare(tipo,tx,ty){
  const s=EDIFICI[tipo].size;
- for(let y=ty;y<ty+s;y++)for(let x=tx;x<tx+s;x++){if(x<0||y<0||x>=MW||y>=MH||G.blocked[y*MW+x]||!G.explored[y*MW+x])return false;}
+ for(let y=ty;y<ty+s;y++)for(let x=tx;x<tx+s;x++){if(x<0||y<0||x>=MW||y>=MH||G.blocked[y*MW+x]||!G.explored[y*MW+x]||!EDIFICABILE[G.terra[y*MW+x]])return false;}
+ if(EDIFICI[tipo].costa&&acquaAttorno(tx,ty,s)<2)return false;
  for(const e of G.ents)if(e.k==='unit'&&!e.dead&&e.owner!==0&&e.x>=tx&&e.x<tx+s&&e.y>=ty&&e.y<ty+s)return false;
  return true;
 }
@@ -583,7 +756,7 @@ function avviaPiazzamento(tipo){
 }
 function piazza(continua){
  const p=G.placing;if(!p)return;const d=EDIFICI[p.tipo];
- if(!puoPiazzare(p.tipo,p.tx,p.ty)){msg('Non puoi costruire qui');return;}
+ if(!puoPiazzare(p.tipo,p.tx,p.ty)){msg(d.costa?"L'approdo va costruito sulla riva, vicino all'acqua":'Non puoi costruire qui');return;}
  if(!puoPagare(0,d.costo)){msg('Risorse insufficienti');G.placing=null;return;}
  paga(0,d.costo);
  const b=creaEdificio(p.tipo,0,p.tx,p.ty,false);spingiFuori(b);
@@ -597,13 +770,13 @@ function okAI(x,y,s){
  for(let yy=y-1;yy<=y+s;yy++)for(let xx=x-1;xx<=x+s;xx++){
   if(xx<0||yy<0||xx>=MW||yy>=MH)return false;
   const b=G.blocked[yy*MW+xx],dentro=yy>=y&&yy<y+s&&xx>=x&&xx<x+s;
-  if(dentro){if(b)return false;}else if(b&&b.k==='bld')return false;
+  if(dentro){if(b||!EDIFICABILE[G.terra[yy*MW+xx]])return false;}else if(b&&b.k==='bld')return false;
  }
  return true;
 }
 function postoAI(tipo,cx,cy,rmin,rmax){
- const s=EDIFICI[tipo].size;
- for(let r=rmin;r<=rmax;r++)for(let k=0;k<14;k++){const a=G.rng()*TAU,x=Math.floor(cx+Math.cos(a)*r-s/2),y=Math.floor(cy+Math.sin(a)*r-s/2);if(okAI(x,y,s))return[x,y];}
+ const s=EDIFICI[tipo].size,costa=EDIFICI[tipo].costa;
+ for(let r=rmin;r<=rmax;r++)for(let k=0;k<(costa?28:14);k++){const a=G.rng()*TAU,x=Math.floor(cx+Math.cos(a)*r-s/2),y=Math.floor(cy+Math.sin(a)*r-s/2);if(okAI(x,y,s)&&(!costa||acquaAttorno(x,y,s)>=2))return[x,y];}
  return null;
 }
 function aggiornaAI(p,dt){
@@ -611,13 +784,16 @@ function aggiornaAI(p,dt){
  if(!P.vivo)return;
  if(D.trickle){const tr=D.trickle*dt;R.cibo+=tr;R.legno+=tr*.8;R.oro+=tr*.3;R.pietra+=tr*.15;}
  ai.timer-=dt;if(ai.timer>0)return;ai.timer=1;
- const villici=[],mil=[],sci=[],bld={},cantieri=[];
+ const villici=[],mil=[],sci=[],zat=[],can=[],bld={},cantieri=[];
  for(const e of G.ents){if(e.dead||e.owner!==p)continue;
-  if(e.k==='unit'){if(e.tipo==='popolano')villici.push(e);else if(e.tipo==='sciamano')sci.push(e);else mil.push(e);}
+  if(e.k==='unit'){if(e.tipo==='popolano')villici.push(e);else if(e.tipo==='sciamano')sci.push(e);else if(e.tipo==='zattera')zat.push(e);else if(e.tipo==='canoa')can.push(e);else mil.push(e);}
   else{(bld[e.tipo]=bld[e.tipo]||[]).push(e);if(!e.completo)cantieri.push(e);}}
  const n=t=>(bld[t]||[]).length;
  const centro=(bld.centro||[]).find(b=>b.completo);
  const base=centro?centroDi(centro):P.base;
+ let bersP=-1,bd=1e9;
+ G.players.forEach((Q,q)=>{if(Q.vivo&&nemici(p,q)){const d=(Q.base[0]-base[0])**2+(Q.base[1]-base[1])**2;if(d<bd){bd=d;bersP=q;}}});
+ const navale=bersP>=0&&compOf(base[0],base[1])!==compOf(G.players[bersP].base[0],G.players[bersP].base[1]);
  for(const c of cantieri){
   const nb=villici.filter(v=>v.stato==='build'&&v.bersaglio===c).length;
   if(nb<2){const v=villici.filter(v=>v.stato!=='build').sort((a,b)=>((a.x-c.tx)**2+(a.y-c.ty)**2)-((b.x-c.tx)**2+(b.y-c.ty)**2))[0];if(v)ordinaCostruisci(v,c);}
@@ -630,36 +806,57 @@ function aggiornaAI(p,dt){
  }
  if(centro&&villici.length+centro.coda.length<D.villici&&centro.coda.length<2)addestra(centro,'popolano',true);
  if(cantieri.length<2&&villici.length>=3){
-  let selv=0;for(const e of G.ents)if(e.tipo==='cespuglio'&&!e.dead&&(e.tx-base[0])**2+(e.ty-base[1])**2<200)selv++;
-  let cosa=null;
-  if(G.popMax[p]-G.pop[p]<=4&&G.popMax[p]<G.limitePop&&!cantieri.some(c=>c.tipo==='capanna'))cosa='capanna';
-  else if(villici.length>=6&&!n('caserma'))cosa='caserma';
-  else if(villici.length>=8&&!n('deposito'))cosa='deposito';
-  else if(selv<3&&n('campo')<Math.ceil(villici.length*0.4))cosa='campo';
-  else if(villici.length>=10&&!n('santuario'))cosa='santuario';
-  else if(villici.length>=14&&n('caserma')<2&&P.diff!=='facile')cosa='caserma';
-  if(cosa&&puoPagare(p,EDIFICI[cosa].costo)){
+  let selv=0;for(const e of G.ents)if(e.tipo==='cespuglio'&&!e.dead&&(e.tx-base[0])**2+(e.ty-base[1])**2<144)selv++;
+  const lista=[];
+  if(G.popMax[p]-G.pop[p]<=4&&G.popMax[p]<G.limitePop&&!cantieri.some(c=>c.tipo==='capanna'))lista.push('capanna');
+  if(villici.length>=6&&!n('caserma'))lista.push('caserma');
+  if(navale&&villici.length>=7&&n('caserma')&&!n('approdo'))lista.push('approdo');
+  if((selv<3||(R.cibo<40&&R.legno>=120))&&n('campo')<Math.ceil(villici.length*0.45))lista.push('campo');
+  if(villici.length>=8&&!n('deposito'))lista.push('deposito');
+  if(villici.length>=10&&!n('santuario'))lista.push('santuario');
+  if(villici.length>=14&&n('caserma')<2&&P.diff!=='facile')lista.push('caserma');
+  for(const cosa of lista){
+   if(!puoPagare(p,EDIFICI[cosa].costo))break;
    let pos=null;
    if(cosa==='deposito'){const t=cercaNodo({x:base[0],y:base[1],owner:p,evita:0},'legno',30);if(t)pos=postoAI(cosa,t.tx+.5,t.ty+.5,2,5);}
+   else if(cosa==='approdo')pos=postoAI(cosa,base[0],base[1],3,26);
    else pos=postoAI(cosa,base[0],base[1],cosa==='campo'?3:4,cosa==='campo'?9:13);
-   if(pos){paga(p,EDIFICI[cosa].costo);spingiFuori(creaEdificio(cosa,p,pos[0],pos[1],false));}
+   if(pos){paga(p,EDIFICI[cosa].costo);spingiFuori(creaEdificio(cosa,p,pos[0],pos[1],false));break;}
   }
  }
  for(const b of bld.caserma||[])if(b.completo&&b.coda.length<2&&R.cibo>=(villici.length<D.villici?110:60))addestra(b,G.rng()<0.6?'guerriero':'cacciatore',true);
  for(const b of bld.santuario||[])if(b.completo&&b.coda.length<1&&sci.length<D.sciamani)addestra(b,'sciamano',true);
+ for(const b of bld.approdo||[])if(b.completo&&b.coda.length<1){
+  if(navale&&zat.length<(P.diff==='difficile'?3:2))addestra(b,'zattera',true);
+  else if(can.length<(P.diff==='facile'?1:2)&&n('caserma'))addestra(b,'canoa',true);
+ }
  if(ai.allarme&&G.t-ai.allarme.t<6){for(const u of mil)if(!u.assalto&&u.stato==='idle'){const t=nemicoVicino(p,ai.allarme.x,ai.allarme.y,12);if(t)ordinaAttacca(u,t);}}
- if(G.t>=ai.tOndata){
-  const sold=mil.filter(u=>!u.assalto),min=Math.min(3+ai.ondata*2,14);
-  if(sold.length>=min||(G.t>=ai.tOndata+60&&sold.length>=2)){
-   let bersP=-1,bd=1e9;
-   G.players.forEach((Q,q)=>{if(Q.vivo&&nemici(p,q)){const d=(Q.base[0]-base[0])**2+(Q.base[1]-base[1])**2;if(d<bd){bd=d;bersP=q;}}});
-   if(bersP>=0){
+ if(G.t>=ai.tOndata&&!ai.flotta){
+  const sold=mil.filter(u=>!u.assalto&&u.stato!=='imbarca'),min=Math.min(3+ai.ondata*2,14);
+  if(bersP<0)ai.tOndata+=30;
+  else if(sold.length>=min||(G.t>=ai.tOndata+60&&sold.length>=2)){
+   if(!navale){
     for(const u of sold){u.assalto=true;u.bersP=bersP;u.stato='idle';u.path=null;u.scan=0;}
     if(sci[0])sci[0].segue=sold[0];
     if(alleato(0,bersP))msg('⚠️ La '+P.nome+' sta attaccando'+(bersP===0?'!':' un tuo alleato!')+' ('+sold.length+' guerrieri)');
+    ai.ondata++;ai.tOndata=G.t+D.intervallo;
+   }else{
+    const libere=zat.filter(z=>z.stato==='idle'&&!z.bordo.length);
+    if(libere.length){
+     let k=0;for(const z of libere)for(let j=0;j<5&&k<sold.length;j++,k++){const u=sold[k];u.assalto=true;u.bersP=bersP;ordinaImbarca(u,z);}
+     ai.flotta={zat:libere,t:G.t,dest:G.players[bersP].base.slice()};ai.ondata++;ai.tOndata=G.t+D.intervallo;
+     if(alleato(0,bersP))msg('⚠️ La '+P.nome+' sta preparando uno sbarco'+(bersP===0?'!':' contro un tuo alleato!'));
+    }else if(G.t>=ai.tOndata+120)ai.tOndata+=30;
    }
-   ai.ondata++;ai.tOndata=G.t+D.intervallo;
   }else if(G.t>=ai.tOndata+60)ai.tOndata+=30;
+ }
+ if(ai.flotta){
+  const f=ai.flotta,attesa=G.ents.some(u=>!u.dead&&u.owner===p&&u.stato==='imbarca');
+  if(!attesa||G.t-f.t>45){
+   for(const z of f.zat)if(!z.dead&&z.bordo.length)ordinaSbarca(z,f.dest[0],f.dest[1]);
+   for(const u of G.ents)if(u.owner===p&&u.stato==='imbarca'){ferma(u);u.assalto=false;}
+   ai.flotta=null;
+  }
  }
 }
 
@@ -679,7 +876,7 @@ function aggiorna(dt){
  G.fx=G.fx.filter(f=>f.t<({seg:.5,colpo:.25,cura:.8,raggio:.3,crollo:1}[f.k]||1));
  for(let p=0;p<G.players.length;p++)if(G.players[p].tipo==='ia')aggiornaAI(p,dt);
  G.visT-=dt;if(G.visT<=0){G.visT=0.25;aggiornaVisibilita();}
- if(G.ents.some(e=>e.dead)){G.ents=G.ents.filter(e=>!e.dead);G.sel=G.sel.filter(e=>!e.dead);}
+ if(G.ents.some(e=>e.dead||e.aBordo)){G.ents=G.ents.filter(e=>!e.dead&&!e.aBordo);G.sel=G.sel.filter(e=>!e.dead&&!e.aBordo);}
  G.fineT-=dt;if(G.fineT<=0){G.fineT=1;controllaFine();}
 }
 function aggiornaVisibilita(){
@@ -744,10 +941,21 @@ function rocce(x,col,col2){
   x.fillStyle=col2;x.beginPath();x.moveTo(a-r*.6,b-r*.7);x.lineTo(a+r*.4,b-r);x.lineTo(a+r*.2,b-r*.2);x.closePath();x.fill();
  }
 }
+function sprPesce(){return spr('pesce',32,32,x=>{x.strokeStyle='rgba(255,255,255,.45)';x.lineWidth=1.2;x.beginPath();x.ellipse(16,17,12,6,0,0,TAU);x.stroke();for(const[a,b,s]of[[11,15,1],[21,20,-1],[18,12,1]]){x.fillStyle='rgba(18,40,64,.8)';x.beginPath();x.ellipse(a,b,4.2,1.9,0,0,TAU);x.fill();x.beginPath();x.moveTo(a-4*s,b);x.lineTo(a-7*s,b-2.3);x.lineTo(a-7*s,b+2.3);x.fill();}});}
+function sprPicco(v){return spr('picco'+v,40,46,x=>{
+ const h=[26,33,21][v],w=[16,19,14][v];
+ x.fillStyle='rgba(0,0,0,.25)';ell(x,22,41,w+2,5);
+ x.fillStyle='#857d72';x.beginPath();x.moveTo(20-w,42);x.lineTo(20,42-h);x.lineTo(20+w,42);x.closePath();x.fill();
+ x.fillStyle='#67615a';x.beginPath();x.moveTo(20,42-h);x.lineTo(20+w,42);x.lineTo(23,42);x.closePath();x.fill();
+ x.fillStyle='#a1998e';x.beginPath();x.moveTo(20-w,42);x.lineTo(20,42-h);x.lineTo(13,42);x.closePath();x.fill();
+ x.fillStyle='#f3f1ec';x.beginPath();x.moveTo(20,42-h);x.lineTo(20-w*.32,42-h*.68);x.lineTo(20-w*.08,42-h*.6);x.lineTo(20+w*.14,42-h*.7);x.lineTo(20+w*.3,42-h*.68);x.closePath();x.fill();
+});}
 function sprCava(){return spr('cava',32,32,x=>rocce(x,'#868c92','#b8bec4'));}
 function sprMiniera(){return spr('min',32,32,x=>{rocce(x,'#6f665a','#998f80');for(const[a,b]of[[10,19],[20,16],[15,11],[23,24],[9,26]]){x.fillStyle='#e8b923';circ(x,a,b,2.4);x.fillStyle='#fff3a0';circ(x,a-.7,b-.8,.9);}});}
 function disegnaNodo(c,e){
  const sx=e.tx*TILE-cam.x,sy=e.ty*TILE-cam.y;
+ if(e.k==='monte'){c.drawImage(sprPicco(e.v),sx-4,sy-14,40,46);return;}
+ if(e.tipo==='pesce'){c.drawImage(sprPesce(),sx,sy+Math.sin(G.t*2+e.id)*1.2,32,32);return;}
  if(e.tipo==='albero')c.drawImage(sprAlbero(e.id%3),sx-4,sy-20,40,48);
  else if(e.tipo==='cespuglio')c.drawImage(sprCespuglio(),sx,sy,32,32);
  else if(e.tipo==='cava')c.drawImage(sprCava(),sx,sy,32,32);
@@ -809,6 +1017,15 @@ function disegnaForma(c,tipo,col,x,y,fr){
   c.fillStyle='#f1e4c6';c.fillRect(cx-3,cy-19,2,2);c.fillRect(cx+1,cy-19,2,2);
   c.fillStyle=col;c.beginPath();c.moveTo(cx-4,cy-22);c.lineTo(cx-12,cy-28);c.lineTo(cx-4,cy-18);c.fill();c.beginPath();c.moveTo(cx+4,cy-22);c.lineTo(cx+12,cy-28);c.lineTo(cx+4,cy-18);c.fill();
   men.filter(m=>m[2]>=0).forEach(menhir);
+ }else if(tipo==='approdo'){
+  c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x+8,y+12,52,46);
+  c.fillStyle='#8a6a40';c.fillRect(x+4,y+8,56,30);
+  c.strokeStyle='#6a4e2c';c.lineWidth=1;for(let i=1;i<8;i++){c.beginPath();c.moveTo(x+4+i*7,y+8);c.lineTo(x+4+i*7,y+38);c.stroke();}
+  c.fillStyle='#5a3a1c';for(const px of[x+8,x+30,x+52])c.fillRect(px-2,y+36,4,24);
+  c.fillStyle='#8a6a40';c.fillRect(x+26,y+36,10,24);
+  c.strokeStyle='#d9c79a';c.lineWidth=1.2;c.beginPath();c.moveTo(x+10,y+14);c.quadraticCurveTo(x+18,y+28,x+26,y+14);c.stroke();c.beginPath();c.moveTo(x+14,y+14);c.lineTo(x+16,y+24);c.moveTo(x+20,y+14);c.lineTo(x+20,y+25);c.stroke();
+  c.fillStyle='#6b4423';c.beginPath();c.ellipse(x+46,y+22,10,4,0,0,TAU);c.fill();
+  bandiera(c,x+56,y-12,col);
  }else if(tipo==='deposito'){
   c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x+10,y+18,52,42);
   c.fillStyle='#8a6a40';c.fillRect(x+6,y+14,52,42);
@@ -832,7 +1049,25 @@ function disegnaEdificio(c,b){
  if(G.sel.includes(b)||b.hp<b.maxHp*0.999)barra(c,x+6,y-6,S-12,b.hp/b.maxHp,coloreBarra(b.owner));
 }
 function barra(c,x,y,w,f,col){c.fillStyle='rgba(0,0,0,.6)';c.fillRect(x-1,y-1,w+2,5);c.fillStyle=col;c.fillRect(x,y,w*clamp(f,0,1),3);}
+function disegnaNave(c,u){
+ const col=G.players[u.owner].colore,f=u.face||1,sx=u.x*TILE-cam.x,sy=u.y*TILE-cam.y+2,bob=Math.sin(G.t*2.5+u.id)*1.2;
+ c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1.5;c.beginPath();c.ellipse(sx,sy+6,17,5,0,0,TAU);c.stroke();
+ if(u.tipo==='zattera'){
+  c.fillStyle='#6b4423';c.fillRect(sx-14,sy-6+bob,28,12);
+  c.strokeStyle='#4a2e14';c.lineWidth=1;for(let i=-9;i<=9;i+=6){c.beginPath();c.moveTo(sx+i,sy-6+bob);c.lineTo(sx+i,sy+6+bob);c.stroke();}
+  c.strokeStyle='#3a2414';c.lineWidth=2;c.beginPath();c.moveTo(sx,sy+bob);c.lineTo(sx,sy-24+bob);c.stroke();
+  c.fillStyle=col;c.beginPath();c.moveTo(sx,sy-23+bob);c.lineTo(sx+f*12,sy-14+bob);c.lineTo(sx,sy-6+bob);c.closePath();c.fill();
+  if(u.bordo&&u.bordo.length){c.fillStyle='#fff';c.font='bold 11px sans-serif';c.textAlign='center';c.fillText(u.bordo.length,sx-f*7,sy-9+bob);}
+ }else{
+  c.fillStyle='#7a4a22';c.beginPath();c.ellipse(sx,sy+bob,17,5.5,0,0,TAU);c.fill();
+  c.fillStyle=col;c.fillRect(sx-15,sy-1+bob,30,2.5);
+  for(const k of[-7,1,9]){c.fillStyle=col;c.fillRect(sx+k*f-2.5,sy-5+bob,5,5);c.fillStyle='#e0b48a';circ(c,sx+k*f,sy-7+bob,2.8);}
+  c.strokeStyle='#8b6a3e';c.lineWidth=1.5;c.beginPath();c.moveTo(sx-4*f,sy-3+bob);c.lineTo(sx+9*f,sy+9+bob);c.stroke();
+ }
+ if(G.sel.includes(u)||u.hp<u.maxHp)barra(c,sx-12,sy-30,24,u.hp/u.maxHp,coloreBarra(u.owner));
+}
 function disegnaUnita(c,u){
+ if(u.naval){disegnaNave(c,u);return;}
  const col=G.players[u.owner].colore,f=u.face||1;
  const sx=u.x*TILE-cam.x,sy=u.y*TILE-cam.y+6;
  const bob=u.moving?Math.abs(Math.sin(G.t*10+u.id))*2:0,lunge=u.colpo>0?f*3:0;
@@ -873,7 +1108,14 @@ function disegna(){
  c.imageSmoothingEnabled=true;
  if(sw>0&&sh>0)c.drawImage(G.suolo,sx,sy,sw,sh,dx,dy,sw/K,sh/K);
  const tx0=Math.max(0,Math.floor(cam.x/TILE)),ty0=Math.max(0,Math.floor(cam.y/TILE)),tx1=Math.min(MW-1,Math.floor((cam.x+VW)/TILE)),ty1=Math.min(MH-1,Math.floor((cam.y+VH)/TILE));
- for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){const v=G.deco[ty*MW+tx];if(v<4)c.drawImage(DECO[v],tx*TILE-cam.x,ty*TILE-cam.y,TILE,TILE);}
+ const L=[];
+ for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){
+  const i=ty*MW+tx,t=G.terra[i],v=G.deco[i],px=tx*TILE-cam.x,py=ty*TILE-cam.y;
+  if(t===T.ERBA||t===T.COLLINA){if(v<4)c.drawImage(DECO[v],px,py,TILE,TILE);if(t===T.COLLINA&&v>=5){c.strokeStyle='rgba(30,40,15,.28)';c.lineWidth=2;c.beginPath();c.arc(px+16,py+26,12,Math.PI*1.1,Math.PI*1.9);c.stroke();}}
+  else if(t===T.ACQUA){if((tx*7+ty*13)%5===0){const a=0.15+0.17*Math.sin(G.t*1.6+tx*0.9+ty*1.3);c.strokeStyle=`rgba(230,245,255,${a})`;c.lineWidth=1.5;c.beginPath();c.arc(px+16,py+20,7,Math.PI*1.15,Math.PI*1.85);c.stroke();}}
+  else if(t===T.GUADO){if(v<4){c.fillStyle='rgba(140,130,110,.85)';circ(c,px+8+v*5,py+12,2.4);circ(c,px+21,py+22-v*2,2);}}
+  else if(t===T.MONTE)L.push([ty+0.9,{k:'monte',tx,ty,v:v%3}]);
+ }
  const x0=cam.x/TILE-3,y0=cam.y/TILE-3,x1=(cam.x+VW)/TILE+3,y1=(cam.y+VH)/TILE+3;
  for(const f of G.fx)if(f.k==='seg'){const k=1-f.t/.5;c.strokeStyle=f.col;c.lineWidth=2;c.globalAlpha=k;c.beginPath();c.ellipse(f.x*TILE-cam.x,f.y*TILE-cam.y,4+k*10,2+k*5,0,0,TAU);c.stroke();c.globalAlpha=1;}
  for(const e of G.sel){
@@ -881,7 +1123,6 @@ function disegna(){
   if(e.k==='unit'){c.beginPath();c.ellipse(e.x*TILE-cam.x,e.y*TILE-cam.y+6,11,5,0,0,TAU);c.stroke();}
   else c.strokeRect(e.tx*TILE-cam.x+1,e.ty*TILE-cam.y+1,e.size*TILE-2,e.size*TILE-2);
  }
- const L=[];
  for(const e of G.ents){
   if(e.dead)continue;
   if(e.k==='unit'){if(e.x<x0||e.x>x1||e.y<y0||e.y>y1)continue;}
@@ -921,16 +1162,16 @@ function disegna(){
   c.fillStyle='rgba(157,255,122,.08)';c.fillRect(ptr.sx,ptr.sy,ptr.x-ptr.sx,ptr.y-ptr.sy);
  }
 }
-const mini=$('#mini'),mctx=mini.getContext('2d');
+const mini=$('#mini'),mctx=mini.getContext('2d'),MINI_T=[[78,110,50],[40,90,150],[125,116,106],[100,150,150],[200,185,130],[92,100,50]];
 function disegnaMini(){
- const d=G.miniImg.data,COL={albero:[30,90,40],cespuglio:[200,60,80],cava:[160,165,170],miniera:[235,190,40]};
+ const d=G.miniImg.data,COL={albero:[30,90,40],cespuglio:[200,60,80],cava:[160,165,170],miniera:[235,190,40],pesce:[120,180,230]};
  for(let i=0;i<MW*MH;i++){
   let r=0,g=0,b=0;
   if(G.explored[i]){
    const e=G.blocked[i];
    if(e&&e.k==='res')[r,g,b]=COL[e.tipo];
    else if(e&&e.k==='bld')[r,g,b]=G.players[e.owner].rgb;
-   else{const v=G.visible[i]?1:0.6;r=78*v;g=110*v;b=50*v;}
+   else{const v=G.visible[i]?1:0.6,q=MINI_T[G.terra[i]];r=q[0]*v;g=q[1]*v;b=q[2]*v;}
   }
   d[i*4]=r;d[i*4+1]=g;d[i*4+2]=b;d[i*4+3]=255;
  }
@@ -975,6 +1216,8 @@ function costruisciAzioni(){
  const uniti=sel.filter(e=>e.k==='unit'&&e.owner===0);
  if(uniti.length){
   if(uniti.some(u=>u.tipo==='popolano'))for(const t of ORDINE_COSTRUZIONI){const d=EDIFICI[t];add(d.ic,d.breve,fmtCosto(d.costo),()=>avviaPiazzamento(t),puoPagare(0,d.costo),d.nome+'\n'+fmtCosto(d.costo)+'\n'+d.desc);}
+  const zat=uniti.filter(u=>u.bordo&&u.bordo.length);
+  if(zat.length)add('⬇','Sbarca',zat.reduce((s,z)=>s+z.bordo.length,0)+' a bordo',()=>zat.forEach(sbarcaQui),true,'Fai scendere a terra le unità a bordo');
   add('✋','Ferma','',()=>uniti.forEach(ferma));
  }
  const b=sel[0];
@@ -1001,6 +1244,8 @@ function aggiornaInfo(){
   const d=UNITA[e.tipo];let st=STATI[e.stato]||'';
   if(e.stato==='gather'&&e.risTipo)st='Raccoglie '+RIS[e.risTipo].nome.toLowerCase();
   if(e.tipo==='sciamano'&&e.curaT)st='Cura';
+  if(e.bordo)st=`A bordo: ${e.bordo.length}/${d.trasporto}`;
+  if(e.stato==='imbarca')st='Sale sulla zattera';else if(e.stato==='sbarca')st='Verso la riva';
   I.innerHTML=`<h3>${d.ic} ${d.breve}${chi}</h3>${vita}`+(e.owner===0?`<span class="dim">${st}</span>`:'')+(e.carico>0?` · ${RIS[e.caricoTipo].ic}${Math.floor(e.carico)}`:'');
  }else{
   const d=EDIFICI[e.tipo];let h=`<h3>${d.ic} ${d.nome}${chi}</h3>${vita}`;
@@ -1042,14 +1287,24 @@ function selezioneRiquadro(ax,ay,bx,by,add){
  if(us.length)G.sel=add?[...new Set([...G.sel.filter(x=>x.k==='unit'&&x.owner===0),...us])]:us;else if(!add)G.sel=[];
 }
 function comanda(wx,wy){
- const units=G.sel.filter(e=>e.k==='unit'&&e.owner===0&&!e.dead),t=entitaA(wx,wy);
- if(!units.length){
+ const tutti=G.sel.filter(e=>e.k==='unit'&&e.owner===0&&!e.dead),t=entitaA(wx,wy);
+ if(!tutti.length){
   const b=G.sel[0];
   if(b&&G.sel.length===1&&b.k==='bld'&&b.owner===0&&EDIFICI[b.tipo].produce){b.rally=t&&t.k==='res'?{res:t,x:t.tx+.5,y:t.ty+.5}:{x:wx,y:wy};segnale(wx,wy,'#ffd54a');}
   return;
  }
+ const navi=tutti.filter(u=>u.naval),units=tutti.filter(u=>!u.naval),naviM=[];
+ const nemico=t&&t.owner>=0&&nemici(0,t.owner),tiTerra=PASSA_TERRA[G.terra[clamp(wy|0,0,MH-1)*MW+clamp(wx|0,0,MW-1)]];
+ for(const z of navi){
+  if(nemico&&UNITA[z.tipo].atk>0)ordinaAttacca(z,t);
+  else if(z.bordo&&z.bordo.length&&tiTerra&&t!==z)ordinaSbarca(z,wx,wy);
+  else naviM.push(z);
+ }
+ if(naviM.length)ordinaMuovi(naviM,wx,wy);
+ if(!units.length){segnale(wx,wy,nemico?'#ff5a4a':'#9dff7a');return;}
  const altri=[];
- if(t&&t.owner>=0&&nemici(0,t.owner)){units.forEach(u=>{if(UNITA[u.tipo].atk>0)ordinaAttacca(u,t);else altri.push(u);});segnale(wx,wy,'#ff5a4a');}
+ if(t&&t.k==='unit'&&t.owner===0&&t.tipo==='zattera'){units.forEach(u=>ordinaImbarca(u,t));segnale(wx,wy,'#9dff7a');return;}
+ if(nemico){units.forEach(u=>{if(UNITA[u.tipo].atk>0)ordinaAttacca(u,t);else altri.push(u);});segnale(wx,wy,'#ff5a4a');}
  else if(t&&t.k==='res'){units.forEach(u=>{if(u.tipo==='popolano')ordinaRaccogli(u,t);else altri.push(u);});segnale(wx,wy,'#ffe27a');}
  else if(t&&t.k==='bld'&&t.owner===0){
   units.forEach(u=>{
@@ -1071,6 +1326,7 @@ function tap(wx,wy){
  }
  const e=entitaA(wx,wy),miei=G.sel.filter(x=>x.k==='unit'&&x.owner===0);
  if(e&&e.owner===0){
+  if(miei.some(u=>!u.naval)&&e.k==='unit'&&e.tipo==='zattera'){comanda(wx,wy);return;}
   if(miei.length&&e.k==='bld'&&(!e.completo||(EDIFICI[e.tipo].campo&&miei.some(u=>u.tipo==='popolano'))||(EDIFICI[e.tipo].deposito&&miei.some(u=>u.carico>0)))){comanda(wx,wy);return;}
   if(G.sel.length===1&&G.sel[0]===e&&e.k==='unit'){selezionaTipo(e);return;}
   G.sel=[e];return;
@@ -1169,14 +1425,16 @@ function mostraGuida(){
   ['Dare ordini','PC: click destro. Touch: con unità selezionate tocca il terreno, una risorsa, un cantiere o un nemico.'],
   ['Visuale','PC: WASD, frecce o bordi dello schermo. Touch: trascina il dito. Minimappa: tocca per spostarti.'],
   ['Costruire','Seleziona un popolano, scegli l\'edificio e posizionalo (su touch: tocca per spostare, tocca di nuovo per confermare).'],
-  ['Cibo','Le bacche finiscono: costruisci campi 🌾 per avere cibo rinnovabile.'],
+  ['Cibo','Le bacche finiscono: costruisci campi 🌾 per avere cibo rinnovabile. Vicino alla riva puoi pescare.'],
+  ['Acqua','Costruisci un Approdo ⚓ sulla riva: produce zattere (trasportano 5 unità) e canoe da guerra. Per salire: seleziona le unità e indica la zattera. Per scendere: seleziona la zattera e indica la riva, oppure premi «Sbarca».'],
+  ['Mappe','Altipiano, Isole, Continentale, Fiumi, Prateria. Montagne e mare non si attraversano a piedi; i fiumi si passano ai guadi.'],
   ['Tasti','H centro città · . popolano inattivo · E esercito · P pausa · Esc annulla.'],
   ['Vittoria','Elimina tutte le tribù nemiche (edifici e popolani).']
  ].map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
  const pop=Object.values(POPOLI).map(p=>`<tr><td>${p.nome}</td><td>${p.bonus}</td></tr>`).join('');
  apriOv(`<h2>📜 Come si gioca</h2><table class="guida">${righe}</table><h2 style="margin-top:12px">Popoli</h2><table class="guida">${pop}</table><div style="margin-top:10px"><button data-a="menu">◀ Indietro</button></div>`);
 }
-const LOBBY={modo:'ia',slots:[],impost:{mappa:'auto',risorse:'standard',pop:75,visib:'normale'}};
+const LOBBY={modo:'ia',slots:[],impost:{tipo:'altipiano',mappa:'auto',risorse:'standard',pop:75,visib:'normale'}};
 function lobbyNuova(modo){
  LOBBY.modo=modo;
  LOBBY.slots=Array.from({length:8},(_,i)=>({tipo:i===0?'tu':i===1?(modo==='ia'?'ia':'umano'):'chiuso',diff:'normale',popolo:'casuale',colore:i,squadra:0}));
@@ -1196,7 +1454,8 @@ function mostraLobby(err){
   return `<tr class="${off?'off':''}"><td class="n">${i+1}</td><td>${selT}</td><td>${selP}</td><td class="col">${selC}</td><td>${selS}</td></tr>`;
  }).join('');
  const I=L.impost,mio=L.slots[0].popolo;
- const imp=`<label>Dimensione mappa<select data-imp="mappa">${opz([['auto','Automatica'],['piccola','Piccola'],['media','Media'],['grande','Grande']],I.mappa)}</select></label>
+ const imp=`<label>Mappa<select data-imp="tipo">${opz([...Object.entries(MAPPE).map(([k,m])=>[k,m.nome]),['casuale','🎲 Casuale']],I.tipo)}</select></label>
+  <label>Dimensione mappa<select data-imp="mappa">${opz([['auto','Automatica'],['piccola','Piccola'],['media','Media'],['grande','Grande']],I.mappa)}</select></label>
   <label>Risorse iniziali<select data-imp="risorse">${opz(Object.entries(RISORSE_INIZIO).map(([k,v])=>[k,v.nome]),I.risorse)}</select></label>
   <label>Limite popolazione<select data-imp="pop">${opz([25,50,75,100,150,200].map(v=>[v,v]),I.pop)}</select></label>
   <label>Visibilità<select data-imp="visib">${opz([['normale','Normale (nebbia)'],['esplorata','Mappa esplorata'],['tutto','Tutto visibile']],I.visib)}</select></label>`;
@@ -1205,6 +1464,7 @@ function mostraLobby(err){
  <div class="tab"><table class="lob"><thead><tr><th>#</th><th>Giocatore</th><th>Popolo</th><th>Colore</th><th>Squadra</th></tr></thead><tbody>${righe}</tbody></table></div>
  <div class="bonus">${mio==='casuale'?'🎲 Il tuo popolo sarà scelto a caso a inizio partita.':'⭐ '+POPOLI[mio].nome+': '+POPOLI[mio].bonus+'.'}</div>
  <div class="imp">${imp}</div>
+ <div class="bonus" style="color:#d8c8a0">🗺️ ${I.tipo==='casuale'?'Mappa scelta a caso tra le cinque.':MAPPE[I.tipo].nome+': '+MAPPE[I.tipo].desc}</div>
  ${err?'<div class="err">'+err+'</div>':''}
  <div><button data-a="menu">◀ Indietro</button><button data-a="avvia" class="pri">Avvia partita ▶</button></div>`);
 }
